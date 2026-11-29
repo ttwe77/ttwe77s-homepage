@@ -1,6 +1,6 @@
 {
-  "charset_sha1": "8f7fc65f0130148ab2d11188adf441dd7c720f57",
-  "chars": 2196,
+  "charset_sha1": "f4356106d76430d0ab316766a684452215d8aa77",
+  "chars": 2202,
   "files": {
     "Regular": "77StandardRound-Regular.woff2",
     "SemiBold": "77StandardRound-SemiBold.woff2",
@@ -11,5 +11,5 @@
     "SemiBold": "500 600",
     "Bold": "700 900"
   },
-  "generated": "2026-11-26 21:30:47"
+  "generated": "2026-11-29 23:49:05"
 }

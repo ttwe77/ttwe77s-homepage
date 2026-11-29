@@ -21,10 +21,26 @@
       <width>144</width>
       <height>144</height>
     </image>
-    <pubDate>Thu, 26 Nov 2026 21:29:59 +0800</pubDate>
-    <lastBuildDate>Thu, 26 Nov 2026 21:29:59 +0800</lastBuildDate>
+    <pubDate>Sun, 29 Nov 2026 23:39:26 +0800</pubDate>
+    <lastBuildDate>Sun, 29 Nov 2026 23:39:26 +0800</lastBuildDate>
     <generator>genrss.py</generator>
     <atom:link href="https://www.ttwe77.cn/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>说好的 Comfortable 呢——从0开始部署ComfyUI</title>
+      <link>https://www.ttwe77.cn/blog/ComfyUI.html</link>
+      <guid isPermaLink="true">https://www.ttwe77.cn/blog/ComfyUI.html</guid>
+      <pubDate>Sun, 29 Nov 2026 23:39:26 +0800</pubDate>
+      <atom:updated>2026-11-29T23:39:26+08:00</atom:updated>
+      <category domain="urn:ttwe77:category">AI</category>
+      <category domain="urn:ttwe77:tag">ComfyUI</category>
+      <category domain="urn:ttwe77:tag">AI绘画</category>
+      <category domain="urn:ttwe77:tag">Anima</category>
+      <category domain="urn:ttwe77:tag">文生图</category>
+      <category domain="urn:ttwe77:tag">超分</category>
+      <category domain="urn:ttwe77:tag">踩坑</category>
+      <description>在 Windows 上从零折腾 ComfyUI：官方便携版解压即用，手动下载 Anima 二次元模型和 AnimaTool 插件，跑通文生图与图片超分，顺路记下选错模型、插件偷偷下权重、权重格式不兼容这些坑。</description>
+      <dc:creator>ttwe77</dc:creator>
+    </item>
     <item>
       <title>那个不肯弹通知的 App，被我用 Python 盯上了</title>
       <link>https://www.ttwe77.cn/blog/screen-watchdog.html</link>
