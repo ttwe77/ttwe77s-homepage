@@ -1,0 +1,4096 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>密码强度检测器 · 用 zxcvbn 看攻击者怎么猜</title>
+    <meta name="description" content="一个用来研究 zxcvbn 的密码强度检测器：拆解猜解路径、对照常见密码要求、观测长度与结构对猜测次数的影响。纯前端，密码不离开浏览器。">
+    <meta name="theme-color" content="#21a5e3">
+    <link rel="icon" href="/src/favicon.ico">
+
+    <script>
+        (function () {
+            try {
+                var s = localStorage.getItem("pw-theme");
+                var dark = s ? s === "dark" : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+                document.documentElement.className = "js";
+            } catch (e) {
+                document.documentElement.setAttribute("data-theme", "light");
+                document.documentElement.className = "js";
+            }
+        })();
+    </script>
+
+    <style>
+        /* ============ 字体（三级回退链） ============ */
+        @font-face {
+            font-family: "Brand-Round";
+            src: url("/blog/fonts/77StandardRound-Regular.woff2") format("woff2");
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+
+        @font-face {
+            font-family: "Brand-Round";
+            src: url("/blog/fonts/77StandardRound-SemiBold.woff2") format("woff2");
+            font-weight: 500 600;
+            font-style: normal;
+            font-display: swap;
+        }
+
+        @font-face {
+            font-family: "Brand-Round";
+            src: url("/blog/fonts/77StandardRound-Bold.woff2") format("woff2");
+            font-weight: 700 900;
+            font-style: normal;
+            font-display: swap;
+        }
+
+        @font-face {
+            font-family: "Brand-Round-Fallback";
+            src: url("/src/ttf/fonts/standard-round/subset/fallback/77StandardRound-Regular.woff2") format("woff2");
+            font-weight: 400;
+            font-display: swap;
+        }
+
+        @font-face {
+            font-family: "Brand-Round-Fallback";
+            src: url("/src/ttf/fonts/standard-round/subset/fallback/77StandardRound-Bold.woff2") format("woff2");
+            font-weight: 700 900;
+            font-display: swap;
+        }
+
+        /* ============ 令牌 ============ */
+        :root {
+            color-scheme: light;
+
+            --color-bg-white: #FFFFFF;
+            --color-bg-light: #FAFAFA;
+            --color-bg-soft: #F5F5F5;
+            --color-border: #EDEDED;
+            --color-border-strong: #D4D4D4;
+            --color-text-primary: #1F1F1F;
+            --color-text-body: #404040;
+            --color-text-secondary: #737373;
+            --color-text-disabled: #A3A3A3;
+
+            --color-primary: #21a5e3;
+            --color-primary-hover: #0E7AE0;
+            --color-primary-active: #0B6BC5;
+            --color-primary-light: #ABD7FF;
+            --color-primary-alt: #BEC0EC;
+            --color-accent: #4454F8;
+
+            /* 实心主色块（品牌章 / 标签 / 选中 chip / 主按钮）。
+               浅色下与主色一致；深色下单独压暗，详见 :root[data-theme="dark"] */
+            --color-primary-fill: #21a5e3;
+            --color-primary-fill-hover: #0E7AE0;
+            --color-on-fill: #fff;
+
+            --color-danger: #F21B28;
+            --color-success: #169B5B;
+            --color-warning: #FFD84D;
+            --color-warning-text: #B07A00;
+
+            /* 强度分级（0→4） */
+            --score-0: #F21B28;
+            --score-1: #F2762E;
+            --score-2: #E0A81A;
+            --score-3: #21a5e3;
+            --score-4: #169B5B;
+
+            /* 数据可视化分类色 */
+            --viz-dict: #2186E8;
+            --viz-repeat: #F2994A;
+            --viz-seq: #12B3A6;
+            --viz-spatial: #7C6BFF;
+            --viz-date: #E45FA8;
+            --viz-regex: #2E9E6B;
+            --viz-brute: #8A94A6;
+
+            /* 语义浅底 */
+            --tint-primary: rgba(33, 165, 227, .09);
+            --tint-primary-2: rgba(33, 165, 227, .02);
+            --tint-primary-hover: rgba(33, 165, 227, .16);
+            --tint-ghost: rgba(63, 86, 140, .08);
+            --tint-success: rgba(22, 155, 91, .08);
+            --tint-danger: rgba(242, 27, 40, .05);
+            --tint-danger-2: rgba(242, 27, 40, .11);
+            --tint-warning: rgba(255, 216, 77, .1);
+            --border-primary-soft: rgba(33, 165, 227, .22);
+            --border-success: rgba(22, 155, 91, .28);
+            --border-danger: rgba(242, 27, 40, .26);
+            --border-warning: rgba(224, 168, 26, .38);
+            --glow-success: rgba(22, 155, 91, .45);
+            --ring: 0 0 0 3px rgba(33, 165, 227, .15);
+
+            --space-1: 4px;
+            --space-2: 8px;
+            --space-3: 12px;
+            --space-4: 16px;
+            --space-5: 20px;
+            --space-6: 24px;
+            --space-8: 32px;
+
+            --radius-sm: 4px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --radius-xl: 16px;
+            --radius-full: 9999px;
+
+            --shadow-card: 0 2px 8px rgba(0, 0, 0, .06);
+            --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, .1);
+            --shadow-accent: 0 6px 20px rgba(33, 165, 227, .25);
+
+            --ease-out: cubic-bezier(.22, .61, .36, 1);
+            --ease-in-out: cubic-bezier(.65, .05, .36, 1);
+            --ease-soft: cubic-bezier(.4, 0, .2, 1);
+            --duration-fast: 120ms;
+            --duration-base: 200ms;
+            --duration-slow: 380ms;
+
+            --btn-skew: -10deg;
+
+            --topbar-h: 56px;
+            --content-max: 1120px;
+            --sidebar-w: 300px;
+
+            --font-fallback: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+            --font-sans: "Brand-Round", "Brand-Round-Fallback", var(--font-fallback);
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+            /* 玻璃层 */
+            --glass: rgba(255, 255, 255, .92);
+            --glass-border: rgba(0, 0, 0, .05);
+            --grid-line: rgba(33, 165, 227, .035);
+
+            /* 滚动条：主色降透明当滑块，深色下换一套青蓝 */
+            --scrollbar-size: 10px;
+            --scrollbar-track: transparent;
+            --scrollbar-thumb: rgba(33, 165, 227, .32);
+            --scrollbar-thumb-hover: rgba(33, 165, 227, .55);
+            --scrollbar-thumb-active: rgba(33, 165, 227, .75);
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+
+            --color-primary: #4FB8F0;
+            --color-primary-hover: #7ACDFF;
+            --color-primary-active: #35A0D8;
+            --color-primary-light: #6FA8D6;
+            --color-primary-alt: #9A9DE8;
+            --color-accent: #8C9BFF;
+
+            /* 深色压暗：亮青底 + 白字在暗底上像手电筒，实心块压到深蓝 */
+            --color-primary-fill: #2277A5;
+            --color-primary-fill-hover: #2E8CBD;
+
+            --color-bg-light: #12161F;
+            --color-bg-white: #1B2230;
+            --color-bg-soft: #232B3A;
+            --color-border: #2B3546;
+            --color-border-strong: #3B465C;
+
+            --color-text-primary: #EAF2FA;
+            --color-text-body: #C6D2E0;
+            --color-text-secondary: #93A3B8;
+            --color-text-disabled: #6B7A8E;
+
+            --color-danger: #FF6B75;
+            --color-success: #4ED08A;
+            --color-warning: #FFD84D;
+            --color-warning-text: #FFD84D;
+
+            --score-0: #FF6B75;
+            --score-1: #FF9E62;
+            --score-2: #FFD84D;
+            --score-3: #4FB8F0;
+            --score-4: #4ED08A;
+
+            --viz-dict: #3E9AC7;
+            --viz-repeat: #C98D50;
+            --viz-seq: #34A79D;
+            --viz-spatial: #7C70CC;
+            --viz-date: #C2689A;
+            --viz-regex: #3FA56E;
+            --viz-brute: #7C8A9C;
+
+            --tint-primary: rgba(79, 184, 240, .14);
+            --tint-primary-2: rgba(79, 184, 240, .03);
+            --tint-primary-hover: rgba(79, 184, 240, .22);
+            --tint-ghost: rgba(154, 176, 214, .1);
+            --tint-success: rgba(78, 208, 138, .12);
+            --tint-danger: rgba(255, 107, 117, .1);
+            --tint-danger-2: rgba(255, 107, 117, .17);
+            --tint-warning: rgba(255, 216, 77, .13);
+            --border-primary-soft: rgba(79, 184, 240, .3);
+            --border-success: rgba(78, 208, 138, .3);
+            --border-danger: rgba(255, 107, 117, .32);
+            --border-warning: rgba(255, 216, 77, .3);
+            --glow-success: rgba(78, 208, 138, .45);
+            --ring: 0 0 0 3px rgba(79, 184, 240, .2);
+
+            --shadow-card: 0 2px 8px rgba(0, 0, 0, .38);
+            --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, .5);
+            --shadow-accent: 0 6px 20px rgba(0, 0, 0, .35);
+
+            --glass: rgba(27, 34, 48, .92);
+            --glass-border: rgba(255, 255, 255, .07);
+            --grid-line: rgba(79, 184, 240, .05);
+
+            /* 深色下主色变亮，滑块也换档（透明度略降，避免在暗底上发光） */
+            --scrollbar-thumb: rgba(79, 184, 240, .38);
+            --scrollbar-thumb-hover: rgba(79, 184, 240, .6);
+            --scrollbar-thumb-active: rgba(79, 184, 240, .8);
+        }
+
+        /* ============ 基础 ============ */
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            -webkit-text-size-adjust: 100%;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            padding-top: var(--topbar-h);
+            background: var(--color-bg-light);
+            color: var(--color-text-body);
+            font-family: var(--font-sans);
+            font-size: 14px;
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
+            overscroll-behavior: none;
+        }
+
+        /* 氛围层①：径向光晕 */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 10% 4%, rgba(33, 165, 227, .13), transparent 42%),
+                radial-gradient(circle at 92% -4%, rgba(171, 215, 255, .42), transparent 46%),
+                radial-gradient(circle at 72% 96%, rgba(190, 192, 236, .22), transparent 46%);
+        }
+
+        /* 氛围层②：32px 网格 */
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        :root[data-theme="dark"] body::before {
+            background:
+                radial-gradient(circle at 10% 4%, rgba(79, 184, 240, .16), transparent 42%),
+                radial-gradient(circle at 92% -4%, rgba(68, 84, 248, .18), transparent 46%),
+                radial-gradient(circle at 72% 96%, rgba(140, 155, 255, .12), transparent 46%);
+        }
+
+        ::selection {
+            background: var(--color-primary-light);
+            color: var(--color-text-primary);
+        }
+
+        /* ============ 滚动条 ============ */
+        /* 本页是内容页（靠滚动导航），滚动条常驻；整页分页的 .page 则在那边被隐藏 */
+
+        /* Firefox：标准属性。
+           注意 @supports 圈住 —— Chrome 121+ 一旦认领 scrollbar-color/width，
+           就会把下面整套 ::-webkit-scrollbar 定制丢掉，hover 变档也就没了。 */
+        @supports (-moz-appearance: none) {
+            html {
+                scrollbar-width: thin;
+                scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: var(--scrollbar-size);
+            height: var(--scrollbar-size);
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--scrollbar-track);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background-color: var(--scrollbar-thumb);
+            border-radius: 999px;
+            border: 2px solid transparent;
+            /* 用边框做内缩，比 padding 稳 */
+            background-clip: padding-box;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: var(--scrollbar-thumb-hover);
+        }
+
+        ::-webkit-scrollbar-thumb:active {
+            background-color: var(--scrollbar-thumb-active);
+        }
+
+        ::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        code,
+        .mono {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ============ 顶栏 ============ */
+        .topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 200;
+            height: var(--topbar-h);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 20px;
+            background: var(--glass);
+            -webkit-backdrop-filter: blur(14px);
+            backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .topbar__inner {
+            width: 100%;
+            max-width: var(--content-max);
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+            color: var(--color-on-fill);
+            background: var(--color-primary-fill);
+            padding: 5px 12px;
+            border-radius: var(--radius-sm);
+            transform: skewX(var(--btn-skew));
+            white-space: nowrap;
+        }
+
+        .brand i {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, .28);
+        }
+
+        .topbar__crumb {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            color: var(--color-text-disabled);
+            letter-spacing: .04em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .topbar__right {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* 主题切换：单按钮双图标，靠 data-theme 交叉淡入 */
+        .icon-btn {
+            position: relative;
+            width: 36px;
+            height: 36px;
+            flex: 0 0 auto;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: transparent;
+            color: var(--color-text-secondary);
+            cursor: pointer;
+            transition: background var(--duration-fast) ease, color var(--duration-fast) ease,
+                transform var(--duration-fast) ease;
+        }
+
+        .icon-btn:hover {
+            background: var(--tint-ghost);
+            color: var(--color-primary);
+        }
+
+        .icon-btn:active {
+            transform: scale(.94);
+        }
+
+        /* 视觉 36px，热区补到 44px，满足触控下限 */
+        .icon-btn::after {
+            content: "";
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+        }
+
+        .icon-btn svg {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            width: 19px;
+            height: 19px;
+            transform-origin: center;
+            transition: opacity var(--duration-slow) var(--ease-soft),
+                transform 520ms cubic-bezier(.34, 1.45, .64, 1);
+        }
+
+        .icon-btn__moon {
+            opacity: 0;
+            transform: rotate(-70deg) scale(.5);
+        }
+
+        :root[data-theme="dark"] .icon-btn {
+            color: #AFC4DD;
+        }
+
+        :root[data-theme="dark"] .icon-btn__sun {
+            opacity: 0;
+            transform: rotate(70deg) scale(.5);
+        }
+
+        :root[data-theme="dark"] .icon-btn__moon {
+            opacity: 1;
+            transform: none;
+        }
+
+        /* ============ 按钮 ============ */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: 1.5px solid transparent;
+            border-radius: var(--radius-lg);
+            font-family: inherit;
+            font-weight: 700;
+            letter-spacing: .3px;
+            white-space: nowrap;
+            cursor: pointer;
+            transform: skewX(var(--btn-skew));
+            transform-origin: center;
+            transition: background var(--duration-fast) ease, transform var(--duration-fast) ease,
+                box-shadow var(--duration-base) ease, border-color var(--duration-fast) ease,
+                color var(--duration-fast) ease;
+        }
+
+        .btn:hover {
+            transform: skewX(var(--btn-skew)) translateY(-2px);
+        }
+
+        .btn:active {
+            transform: skewX(var(--btn-skew)) scale(.96);
+        }
+
+        .btn--sm {
+            height: 34px;
+            padding: 0 14px;
+            font-size: 12.5px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+        }
+
+        .btn--primary {
+            background: var(--color-primary-fill);
+            color: var(--color-on-fill);
+        }
+
+        .btn--primary:hover {
+            background: var(--color-primary-fill-hover);
+        }
+
+        .btn--secondary {
+            background: var(--color-bg-white);
+            color: var(--color-primary);
+            border-color: var(--color-primary-light);
+        }
+
+        .btn--secondary:hover {
+            background: var(--tint-primary);
+        }
+
+        .btn--ghost {
+            background: var(--tint-ghost);
+            color: var(--color-primary);
+        }
+
+        .btn--ghost:hover {
+            background: var(--tint-primary);
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+            transform: skewX(var(--btn-skew));
+        }
+
+        @media (hover: none) {
+            .btn:hover {
+                transform: skewX(var(--btn-skew));
+            }
+        }
+
+        .btn:focus-visible,
+        .chip:focus-visible,
+        .icon-btn:focus-visible {
+            outline: none;
+            box-shadow: var(--ring);
+        }
+
+        /* ============ 布局 ============ */
+        .wrap {
+            position: relative;
+            z-index: 1;
+            max-width: var(--content-max);
+            margin: 0 auto;
+            padding: var(--space-8) var(--space-5) 56px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) var(--sidebar-w);
+            gap: var(--space-4);
+            align-items: start;
+        }
+
+        .col {
+            display: grid;
+            gap: var(--space-4);
+            min-width: 0;
+        }
+
+        /* ============ hero ============ */
+        .hero {
+            margin-bottom: var(--space-6);
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+            color: var(--color-on-fill);
+            background: var(--color-primary-fill);
+            padding: 4px 11px;
+            border-radius: var(--radius-sm);
+            transform: skewX(var(--btn-skew));
+            margin-bottom: 14px;
+        }
+
+        .eyebrow::before {
+            content: "";
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fff;
+            opacity: .9;
+        }
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: clamp(30px, 5.2vw, 46px);
+            line-height: 1.12;
+            letter-spacing: -.02em;
+            font-weight: 800;
+            color: var(--color-text-primary);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        h1::before {
+            content: "";
+            width: 7px;
+            height: .86em;
+            border-radius: 2px;
+            background: linear-gradient(180deg, var(--color-primary), var(--color-accent));
+            transform: skewX(var(--btn-skew));
+            flex: 0 0 auto;
+        }
+
+        .lede {
+            margin: 0;
+            max-width: 62ch;
+            color: var(--color-text-body);
+            font-size: 14.5px;
+        }
+
+        .lede b {
+            color: var(--color-text-primary);
+            font-weight: 700;
+            background: linear-gradient(180deg, transparent 62%, var(--color-primary-light) 62%);
+            padding: 0 2px;
+        }
+
+        .hero__meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        /* ============ 卡片 ============ */
+        .card {
+            position: relative;
+            background: var(--color-bg-white);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            padding: var(--space-5);
+            transition: box-shadow var(--duration-base) ease;
+            min-width: 0;
+        }
+
+        .card:hover {
+            box-shadow: var(--shadow-card-hover);
+        }
+
+        .card--static:active {
+            transform: none;
+        }
+
+        /* 换肤瞬间冻结过渡：依赖变量的 transition 会卡在旧值上 */
+        .theming *,
+        .theming *::before,
+        .theming *::after {
+            transition: none !important;
+        }
+
+        .card__head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .card__head h2 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            color: var(--color-text-primary);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .card__idx {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            color: var(--color-primary);
+            background: var(--tint-primary);
+            padding: 2px 6px;
+            border-radius: var(--radius-sm);
+        }
+
+        .card__meta {
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            color: var(--color-text-disabled);
+            white-space: nowrap;
+            letter-spacing: .03em;
+        }
+
+        .card__sub {
+            margin: 0 0 16px;
+            font-size: 12.5px;
+            color: var(--color-text-secondary);
+            line-height: 1.6;
+        }
+
+        .card__sub b {
+            color: var(--color-text-body);
+            font-weight: 600;
+        }
+
+        /* ============ 标签 ============ */
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 24px;
+            padding: 0 8px;
+            font-size: 11.5px;
+            border-radius: var(--radius-sm);
+            background: var(--tint-primary);
+            color: var(--color-primary);
+            white-space: nowrap;
+        }
+
+        .tag--ok {
+            background: var(--tint-success);
+            color: var(--color-success);
+        }
+
+        .tag--outline {
+            background: transparent;
+            border: 1px solid var(--color-border);
+            color: var(--color-text-secondary);
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            height: 26px;
+            padding: 0 10px;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            background: var(--tint-primary);
+            color: var(--color-primary);
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background var(--duration-fast) ease, color var(--duration-fast) ease,
+                border-color var(--duration-fast) ease;
+        }
+
+        .chip:hover {
+            background: var(--tint-primary-hover);
+        }
+
+        .chip[aria-pressed="true"] {
+            background: var(--color-primary-fill);
+            color: var(--color-on-fill);
+            box-shadow: var(--shadow-accent);
+        }
+
+        .chip:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
+
+        /* ============ 输入 ============ */
+        .field {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px 6px 14px;
+            border: 1.5px solid var(--color-border);
+            border-radius: var(--radius-md);
+            background: var(--color-bg-soft);
+            transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease,
+                background var(--duration-fast) ease;
+        }
+
+        .field:focus-within {
+            border-color: var(--color-primary);
+            background: var(--color-bg-white);
+            box-shadow: var(--ring);
+        }
+
+        #pw {
+            flex: 1;
+            min-width: 0;
+            height: 44px;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            font-family: var(--font-mono);
+            font-size: 15.5px;
+            letter-spacing: .04em;
+            color: var(--color-text-primary);
+        }
+
+        #pw::placeholder {
+            font-family: var(--font-sans);
+            font-size: 13px;
+            letter-spacing: 0;
+            color: var(--color-text-disabled);
+        }
+
+        /* 输入框右侧的长度读数 */
+        .field__len {
+            flex-shrink: 0;
+            padding: 2px 7px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            background: var(--color-bg-white);
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0;
+            color: var(--color-text-disabled);
+            white-space: nowrap;
+            transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease,
+                background var(--duration-fast) ease;
+        }
+
+        .field__len.is-active {
+            color: var(--color-primary);
+            border-color: var(--border-primary-soft);
+            background: var(--tint-primary);
+        }
+
+        .presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 12px;
+            align-items: center;
+        }
+
+        .presets__label {
+            font-size: 11.5px;
+            color: var(--color-text-disabled);
+            margin-right: 2px;
+        }
+
+        /* ============ 强度条 ============ */
+        .score-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .meter {
+            display: flex;
+            gap: 4px;
+            flex: 1;
+            min-width: 180px;
+            height: 8px;
+        }
+
+        .meter span {
+            flex: 1;
+            border-radius: var(--radius-sm);
+            background: var(--color-bg-soft);
+            transition: background var(--duration-slow) var(--ease-soft);
+        }
+
+        .score-label {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -.02em;
+            min-width: 64px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .guesses-big {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            margin: 16px 0 2px;
+            flex-wrap: wrap;
+        }
+
+        .guesses-big .num {
+            font-family: var(--font-mono);
+            font-size: clamp(26px, 4.4vw, 36px);
+            font-weight: 700;
+            letter-spacing: -.03em;
+            line-height: 1;
+            color: var(--color-text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .guesses-big .unit {
+            font-size: 12px;
+            color: var(--color-text-secondary);
+        }
+
+        .guesses-big .exact {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--color-text-disabled);
+        }
+
+        /* ============ 面板 + 键值 ============ */
+        .crack-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .panel {
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+            background: var(--color-bg-soft);
+        }
+
+        .panel dt {
+            font-size: 11px;
+            color: var(--color-text-secondary);
+            margin: 0 0 2px;
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+        }
+
+        .panel dt em {
+            font-style: normal;
+            font-family: var(--font-mono);
+            font-size: 9.5px;
+            color: var(--color-text-disabled);
+        }
+
+        .panel dd {
+            margin: 0;
+            font-family: var(--font-mono);
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .panel dd .who {
+            display: block;
+            margin-top: 1px;
+            font-family: var(--font-sans);
+            font-size: 10px;
+            font-weight: 400;
+            letter-spacing: 0;
+            color: var(--color-text-disabled);
+        }
+
+        .panel dd .cost {
+            display: block;
+            margin-top: 3px;
+            font-family: var(--font-mono);
+            font-size: 9.5px;
+            font-weight: 500;
+            letter-spacing: 0;
+            color: var(--color-warning-text);
+        }
+
+        /* ============ 实测佐证卡片 ============ */
+        .proof-card {
+            border-left: 3px solid var(--score-0);
+        }
+
+        .proof__lead {
+            font-size: 12.5px;
+            color: var(--color-text-secondary);
+            line-height: 1.65;
+            margin: 0 0 14px;
+        }
+
+        .proof__lead b {
+            color: var(--color-text-body);
+            font-weight: 600;
+        }
+
+        .proof__hero {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding: 12px 14px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            background: var(--color-bg-soft);
+        }
+
+        .proof__big {
+            font-family: var(--font-mono);
+            font-size: 42px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--score-0);
+            white-space: nowrap;
+        }
+
+        .proof__big em {
+            font-family: var(--font-sans);
+            font-size: 14px;
+            font-style: normal;
+            font-weight: 500;
+            margin-left: 5px;
+        }
+
+        .proof__detail {
+            font-size: 12px;
+            color: var(--color-text-body);
+            line-height: 1.7;
+        }
+
+        .proof__detail b {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--color-text-primary);
+        }
+
+        .proof__rates {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .proof__rates > div {
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            background: var(--color-bg-soft);
+            padding: 9px 10px;
+        }
+
+        .proof__rates span {
+            display: block;
+            font-size: 10.5px;
+            color: var(--color-text-secondary);
+            margin-bottom: 3px;
+        }
+
+        .proof__rates b {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .proof__note {
+            margin: 12px 0 0;
+            font-size: 12px;
+            line-height: 1.7;
+            color: var(--color-text-secondary);
+        }
+
+        .proof__note b {
+            color: var(--color-text-body);
+            font-weight: 600;
+        }
+
+        .feedback {
+            margin-top: 12px;
+            display: grid;
+            gap: 6px;
+        }
+
+        .fb {
+            font-size: 12.5px;
+            display: flex;
+            gap: 9px;
+            align-items: flex-start;
+            color: var(--color-text-body);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            padding: 8px 11px;
+            line-height: 1.55;
+        }
+
+        .fb .mark {
+            font-family: var(--font-mono);
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: var(--radius-sm);
+            background: var(--tint-primary);
+            color: var(--color-primary);
+            flex-shrink: 0;
+            margin-top: 2px;
+            white-space: nowrap;
+        }
+
+        .fb--warn {
+            border-color: var(--border-danger);
+            background: var(--tint-danger);
+        }
+
+        .fb--warn .mark {
+            background: var(--tint-danger-2);
+            color: var(--color-danger);
+        }
+
+        /* ============ 判定结果 · 分层信息 ============ */
+        .tri {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            margin-top: 14px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            background: var(--color-border);
+            overflow: hidden;
+        }
+
+        .tri__cell {
+            padding: 8px 11px 9px;
+            background: var(--color-bg-soft);
+        }
+
+        .tri__cell span {
+            display: block;
+            font-size: 10.5px;
+            line-height: 1.4;
+            color: var(--color-text-secondary);
+        }
+
+        .tri__cell b {
+            font-family: var(--font-mono);
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tri__cell b em {
+            font-family: var(--font-sans);
+            font-size: 10px;
+            font-style: normal;
+            font-weight: 400;
+            color: var(--color-text-disabled);
+            margin-left: 2px;
+        }
+
+        .tri__cap {
+            margin: 7px 0 0;
+            font-size: 11px;
+            line-height: 1.6;
+            color: var(--color-text-disabled);
+        }
+
+        .tri__cap b {
+            color: var(--color-text-secondary);
+            font-weight: 600;
+        }
+
+        /* 分块容器：一道虚线把各个信息层分开 */
+        .struct,
+        .scale,
+        .horizon,
+        .whatif {
+            margin-top: 15px;
+            padding-top: 13px;
+            border-top: 1px dashed var(--color-border);
+        }
+
+        .struct__head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 7px;
+        }
+
+        .struct__head span {
+            font-size: 11px;
+            color: var(--color-text-secondary);
+        }
+
+        .struct__head b {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .struct__note {
+            margin: 7px 0 0;
+            font-size: 11.5px;
+            line-height: 1.6;
+            color: var(--color-text-secondary);
+        }
+
+        .struct__note b {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--color-text-primary);
+        }
+
+        .struct__weak {
+            margin: 8px 0 0;
+            padding: 6px 10px;
+            font-size: 11.5px;
+            line-height: 1.6;
+            color: var(--color-text-body);
+            background: var(--tint-danger);
+            border-left: 2px solid var(--color-danger);
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        }
+
+        .struct__weak b,
+        .struct__weak code {
+            font-family: var(--font-mono);
+            font-weight: 700;
+        }
+
+        .struct__weak code {
+            font-size: 11px;
+            padding: 0 3px;
+            border-radius: 2px;
+            background: var(--tint-danger-2);
+            color: var(--color-danger);
+        }
+
+        .struct__weak.is-ok {
+            background: var(--tint-success);
+            border-left-color: var(--color-success);
+        }
+
+        .struct__weak.is-ok code {
+            background: var(--tint-success);
+            color: var(--color-success);
+        }
+
+        .predbar {
+            position: relative;
+            height: 8px;
+            border-radius: var(--radius-full);
+            background: var(--color-bg-soft);
+            box-shadow: inset 0 0 0 1px var(--color-border);
+            overflow: hidden;
+        }
+
+        .predbar i {
+            display: block;
+            height: 100%;
+            border-radius: var(--radius-full);
+            background: var(--color-danger);
+            transition: width var(--duration-slow) var(--ease-soft),
+                background var(--duration-base) ease;
+        }
+
+        /* 分档刻度 */
+        .scale__track {
+            position: relative;
+            height: 40px;
+        }
+
+        .scale__rail,
+        .scale__fill {
+            position: absolute;
+            left: 0;
+            top: 11px;
+            height: 4px;
+            border-radius: var(--radius-full);
+        }
+
+        .scale__rail {
+            right: 0;
+            background: var(--color-bg-soft);
+            box-shadow: inset 0 0 0 1px var(--color-border);
+        }
+
+        .scale__fill {
+            background: var(--color-primary);
+            transition: width var(--duration-slow) var(--ease-soft);
+        }
+
+        .scale__tick {
+            position: absolute;
+            top: 5px;
+            width: 1px;
+            height: 16px;
+            background: var(--color-border-strong);
+        }
+
+        .scale__tick em {
+            position: absolute;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-style: normal;
+            font-family: var(--font-mono);
+            font-size: 9px;
+            line-height: 1;
+            color: var(--color-text-disabled);
+            white-space: nowrap;
+        }
+
+        .scale__now {
+            position: absolute;
+            top: 8.5px;
+            width: 9px;
+            height: 9px;
+            margin-left: -4.5px;
+            border-radius: 50%;
+            background: var(--color-bg-white);
+            border: 2px solid var(--color-primary);
+            box-shadow: 0 0 0 3px var(--tint-primary);
+            transition: left var(--duration-slow) var(--ease-soft);
+        }
+
+        /* 时间锚点 */
+        .horizon__track {
+            position: relative;
+            height: 44px;
+        }
+
+        .horizon__rail,
+        .horizon__fill {
+            position: absolute;
+            left: 0;
+            top: 16px;
+            height: 6px;
+            border-radius: var(--radius-full);
+        }
+
+        .horizon__rail {
+            right: 0;
+            background: var(--color-bg-soft);
+            box-shadow: inset 0 0 0 1px var(--color-border);
+        }
+
+        .horizon__fill {
+            min-width: 4px;
+            background: var(--color-primary);
+            transition: width var(--duration-slow) var(--ease-soft),
+                background var(--duration-base) ease;
+        }
+
+        .horizon__ref {
+            position: absolute;
+            top: 12px;
+            width: 1px;
+            height: 16px;
+            background: var(--color-text-disabled);
+            opacity: .6;
+        }
+
+        .horizon__ref em {
+            position: absolute;
+            left: 0;
+            transform: translateX(-50%);
+            font-style: normal;
+            font-size: 10px;
+            line-height: 1.2;
+            color: var(--color-text-secondary);
+            white-space: nowrap;
+        }
+
+        .horizon__ref em.is-top {
+            top: -12px;
+        }
+
+        .horizon__ref em.is-bot {
+            top: 20px;
+        }
+
+        .anchor {
+            margin: 13px 0 0;
+            padding: 8px 11px;
+            font-size: 11.5px;
+            line-height: 1.6;
+            color: var(--color-text-secondary);
+            background: var(--tint-ghost);
+            border-radius: var(--radius-sm);
+        }
+
+        .anchor b {
+            color: var(--color-text-primary);
+            font-weight: 700;
+        }
+
+        /* 字符构成 */
+        .charset {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 13px;
+        }
+
+        .charset__cell {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 4px;
+            padding: 3px 7px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            background: var(--color-bg-soft);
+            font-size: 10.5px;
+            color: var(--color-text-secondary);
+            white-space: nowrap;
+        }
+
+        .charset__cell b {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .charset__cell.is-zero {
+            opacity: .4;
+        }
+
+        .charset__cell.is-note {
+            border-color: var(--border-warning);
+            background: var(--tint-warning);
+            color: var(--color-warning-text);
+        }
+
+        .charset__cell.is-note b {
+            color: var(--color-warning-text);
+        }
+
+        /* 改一改 */
+        .whatif__list {
+            margin-top: 2px;
+        }
+
+        .whatif__row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 66px 58px;
+            gap: 10px;
+            align-items: baseline;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--color-border);
+            font-size: 11.5px;
+        }
+
+        .whatif__row:last-child {
+            border-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .whatif__row span {
+            color: var(--color-text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .whatif__row b {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+        }
+
+        .whatif__row em {
+            font-style: normal;
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            text-align: right;
+            color: var(--color-success);
+        }
+
+        .whatif__row.is-down em {
+            color: var(--color-danger);
+        }
+
+        .whatif__row.is-flat em {
+            color: var(--color-text-disabled);
+        }
+
+        .whatif__row.is-theory span,
+        .whatif__row.is-theory em {
+            color: var(--color-text-disabled);
+        }
+
+        .whatif__row.is-theory b {
+            color: var(--color-text-secondary);
+        }
+
+        /* ============ 政策卡 ============ */
+        .policy__note {
+            margin: 0 0 14px;
+            font-size: 12px;
+            color: var(--color-text-secondary);
+            line-height: 1.6;
+            padding-left: 10px;
+            border-left: 2px solid var(--color-primary-light);
+        }
+
+        .rules {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 1px;
+            background: var(--color-border);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .rule {
+            display: grid;
+            grid-template-columns: 9px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            background: var(--color-bg-white);
+            font-size: 12.5px;
+        }
+
+        .rule__label {
+            color: var(--color-text-primary);
+            font-weight: 600;
+            display: flex;
+            align-items: baseline;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .rule__desc {
+            font-weight: 400;
+            color: var(--color-text-secondary);
+            font-size: 11.5px;
+        }
+
+        .rule__val {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .rule.is-pass .rule__val {
+            color: var(--color-success);
+        }
+
+        .rule.is-fail .rule__val {
+            color: var(--color-danger);
+        }
+
+        .rule.is-idle .rule__val {
+            color: var(--color-text-disabled);
+        }
+
+        /* 状态点 */
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--color-text-disabled);
+            flex: 0 0 auto;
+        }
+
+        .dot--ok {
+            background: var(--color-success);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .dot--bad {
+            background: var(--color-danger);
+        }
+
+        .dot--idle {
+            background: var(--color-border-strong);
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 var(--glow-success);
+            }
+
+            70% {
+                box-shadow: 0 0 0 7px transparent;
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 transparent;
+            }
+        }
+
+        .verdict {
+            margin-top: 12px;
+            border-radius: var(--radius-md);
+            padding: 11px 13px;
+            font-size: 12.5px;
+            line-height: 1.6;
+            border: 1px solid var(--color-border);
+            background: var(--color-bg-soft);
+            color: var(--color-text-body);
+        }
+
+        .verdict__head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 13px;
+            margin-bottom: 3px;
+        }
+
+        .verdict--pass {
+            border-color: var(--border-success);
+            background: var(--tint-success);
+        }
+
+        .verdict--pass .verdict__head {
+            color: var(--color-success);
+        }
+
+        .verdict--fail {
+            border-color: var(--border-danger);
+            background: var(--tint-danger);
+        }
+
+        .verdict--fail .verdict__head {
+            color: var(--color-danger);
+        }
+
+        .verdict--warn {
+            border-color: var(--border-warning);
+            background: var(--tint-warning);
+        }
+
+        .verdict--warn .verdict__head {
+            color: var(--color-warning-text);
+        }
+
+        .policy__space {
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 16px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--color-text-secondary);
+        }
+
+        .policy__space b {
+            color: var(--color-text-primary);
+            font-weight: 700;
+        }
+
+        /* ============ 猜解路径 ============ */
+        .seq-bar {
+            display: flex;
+            gap: 3px;
+            height: 34px;
+            margin-bottom: 4px;
+        }
+
+        .seq-seg {
+            position: relative;
+            min-width: 8px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            overflow: hidden;
+            transition: filter var(--duration-fast) ease, transform var(--duration-fast) ease;
+        }
+
+        .seq-seg:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+
+        .seq-scale {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--color-text-disabled);
+            margin-bottom: 14px;
+        }
+
+        .matches {
+            display: grid;
+            gap: 6px;
+        }
+
+        .match {
+            display: grid;
+            grid-template-columns: 12px minmax(0, 1fr) auto;
+            gap: 11px;
+            align-items: start;
+            padding: 10px 12px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            background: var(--color-bg-soft);
+        }
+
+        .match .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+            margin-top: 5px;
+        }
+
+        .match__top {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .match__name {
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .match__pos {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--color-text-disabled);
+        }
+
+        .match code {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            background: var(--tint-primary);
+            color: var(--color-primary-active);
+            padding: 1px 6px;
+            border-radius: var(--radius-sm);
+            word-break: break-all;
+        }
+
+        :root[data-theme="dark"] .match code {
+            color: var(--color-primary-hover);
+        }
+
+        .match__why {
+            font-size: 12px;
+            color: var(--color-text-secondary);
+            margin-top: 3px;
+            line-height: 1.55;
+        }
+
+        .match__why b {
+            color: var(--color-text-primary);
+            font-weight: 600;
+        }
+
+        .match__g {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            color: var(--color-text-primary);
+            white-space: nowrap;
+            text-align: right;
+            margin-top: 2px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .match__g small {
+            display: block;
+            font-size: 9.5px;
+            color: var(--color-text-disabled);
+            font-weight: 400;
+        }
+
+        /* ============ 对照 ============ */
+        .vs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .vs__col {
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            background: var(--color-bg-soft);
+        }
+
+        .vs__col--zx {
+            border-color: var(--border-primary-soft);
+            background: linear-gradient(180deg, var(--tint-primary), var(--color-bg-soft));
+        }
+
+        .vs__col h3 {
+            margin: 0 0 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .vs__col h3 span {
+            font-family: var(--font-mono);
+            font-size: 9.5px;
+            font-weight: 400;
+            color: var(--color-text-disabled);
+            letter-spacing: .08em;
+        }
+
+        .kv {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 4px 0;
+            border-bottom: 1px dashed var(--color-border);
+            font-size: 12px;
+        }
+
+        .kv:last-of-type {
+            border-bottom: 0;
+        }
+
+        .kv span {
+            color: var(--color-text-secondary);
+        }
+
+        .kv b {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--color-text-primary);
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .vs__verdict {
+            margin-top: 10px;
+            padding: 7px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            text-align: center;
+            font-weight: 700;
+            background: var(--color-bg-white);
+            border: 1px solid var(--color-border);
+        }
+
+        .note {
+            margin: 12px 0 0;
+            font-size: 12.5px;
+            color: var(--color-text-body);
+            background: linear-gradient(90deg, var(--tint-primary), var(--tint-primary-2));
+            border: 1px solid var(--border-primary-soft);
+            border-radius: var(--radius-md);
+            padding: 10px 13px;
+            line-height: 1.6;
+        }
+
+        .note b {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            background: var(--color-bg-white);
+            border: 1px solid var(--border-primary-soft);
+            padding: 0 5px;
+            border-radius: var(--radius-sm);
+            color: var(--color-text-primary);
+        }
+
+        /* ============ 图表 ============ */
+        .chart-wrap {
+            position: relative;
+            margin-top: 4px;
+        }
+
+        #chart {
+            width: 100%;
+            height: auto;
+            display: block;
+            overflow: visible;
+        }
+
+        .tip {
+            position: absolute;
+            pointer-events: none;
+            background: var(--color-text-primary);
+            color: var(--color-bg-white);
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            line-height: 1.6;
+            padding: 6px 9px;
+            border-radius: var(--radius-sm);
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity var(--duration-fast);
+            transform: translate(-50%, -100%);
+            z-index: 5;
+            box-shadow: var(--shadow-card-hover);
+        }
+
+        .tip b {
+            color: var(--color-primary-light);
+        }
+
+        .chart-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-top: 8px;
+            font-size: 11.5px;
+            color: var(--color-text-secondary);
+        }
+
+        .chart-legend i {
+            display: inline-block;
+            width: 15px;
+            height: 3px;
+            border-radius: 2px;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+
+        .chart-note {
+            margin: 10px 0 0;
+            font-size: 12px;
+            color: var(--color-text-body);
+            line-height: 1.65;
+        }
+
+        .chart-note b {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            background: var(--tint-primary);
+            color: var(--color-primary-active);
+            padding: 0 4px;
+            border-radius: var(--radius-sm);
+        }
+
+        :root[data-theme="dark"] .chart-note b {
+            color: var(--color-primary-hover);
+        }
+
+        .chart-swipe {
+            display: none;
+            text-align: center;
+            font-size: 10.5px;
+            color: var(--color-text-disabled);
+            margin-top: 2px;
+        }
+
+        .computing {
+            font-size: 10.5px;
+            color: var(--color-primary);
+            font-family: var(--font-mono);
+        }
+
+        /* ============ 侧栏 ============ */
+        .aside {
+            display: grid;
+            gap: var(--space-4);
+            position: sticky;
+            top: calc(var(--topbar-h) + 16px);
+        }
+
+        .legend-list {
+            display: grid;
+            gap: 9px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .legend-list li {
+            display: grid;
+            grid-template-columns: 9px minmax(0, 1fr);
+            gap: 9px;
+            font-size: 12px;
+            color: var(--color-text-secondary);
+            line-height: 1.5;
+        }
+
+        .legend-list .dot {
+            margin-top: 5px;
+            border-radius: 2px;
+            width: 9px;
+            height: 9px;
+        }
+
+        .legend-list b {
+            color: var(--color-text-primary);
+            font-weight: 700;
+            display: block;
+            font-size: 12px;
+        }
+
+        .notes {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 11px;
+        }
+
+        .notes li {
+            font-size: 12px;
+            color: var(--color-text-secondary);
+            line-height: 1.6;
+            padding-left: 11px;
+            border-left: 2px solid var(--color-primary-light);
+        }
+
+        .notes b {
+            color: var(--color-text-primary);
+            font-weight: 700;
+        }
+
+        .notes code {
+            font-size: 11px;
+            background: var(--tint-primary);
+            color: var(--color-primary-active);
+            padding: 0 4px;
+            border-radius: var(--radius-sm);
+        }
+
+        :root[data-theme="dark"] .notes code {
+            color: var(--color-primary-hover);
+        }
+
+        .quote {
+            margin: 0;
+            font-size: 12.5px;
+            color: var(--color-text-body);
+            line-height: 1.7;
+            padding-left: 12px;
+            border-left: 2px solid var(--color-primary);
+        }
+
+        .quote cite {
+            display: block;
+            font-style: normal;
+            font-size: 11px;
+            color: var(--color-text-disabled);
+            margin-top: 6px;
+        }
+
+        /* ============ 页脚 ============ */
+        .footer {
+            margin-top: 22px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--glass-border);
+            background: var(--glass);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            box-shadow: var(--shadow-card);
+            font-size: 11.5px;
+            color: var(--color-text-secondary);
+        }
+
+        .footer .mono {
+            font-size: 10.5px;
+            color: var(--color-text-disabled);
+        }
+
+        .footer__right {
+            margin-left: auto;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        /* ============ 入场动效 ============ */
+        .js .reveal {
+            opacity: 0;
+            transform: translateY(22px);
+            transition: opacity .62s var(--ease-out), transform .62s var(--ease-out);
+        }
+
+        .js .reveal.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .js .reveal.is-settled {
+            opacity: 1;
+            transform: none;
+            transition: none;
+        }
+
+        .empty {
+            padding: 22px 0 6px;
+            text-align: center;
+            color: var(--color-text-disabled);
+            font-size: 12.5px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ============ 响应式 ============ */
+        @media (max-width: 1000px) {
+            .grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .aside {
+                position: static;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .aside .card:last-child {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (max-width: 640px) {
+            :root {
+                --btn-skew: -6deg;
+            }
+
+            .wrap {
+                padding: 22px 14px 40px;
+            }
+
+            .card {
+                padding: 16px;
+            }
+
+            .crack-grid,
+            .vs {
+                grid-template-columns: 1fr;
+            }
+
+            .proof__rates {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .proof-card .card__head {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+            }
+
+            .proof-card .card__meta {
+                white-space: normal;
+            }
+
+            .field__len {
+                font-size: 9.5px;
+                padding: 2px 5px;
+            }
+
+            .tri__cell {
+                padding: 7px 9px 8px;
+            }
+
+            .tri__cell b {
+                font-size: 13.5px;
+            }
+
+            .whatif__row {
+                grid-template-columns: minmax(0, 1fr) 58px 50px;
+                gap: 7px;
+                font-size: 11px;
+            }
+
+            .aside {
+                grid-template-columns: 1fr;
+            }
+
+            .match {
+                grid-template-columns: 12px minmax(0, 1fr);
+            }
+
+            .match__g {
+                grid-column: 2;
+                text-align: left;
+            }
+
+            .chart-wrap {
+                overflow-x: auto;
+                overflow-y: hidden;
+                padding-bottom: 4px;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            #chart {
+                width: 700px;
+                max-width: none;
+            }
+
+            .chart-swipe {
+                display: block;
+            }
+
+            .topbar {
+                padding: 0 12px;
+            }
+
+            .topbar__crumb {
+                display: none;
+            }
+        }
+
+        @media (max-width: 480px) {
+            :root {
+                --btn-skew: -4deg;
+            }
+        }
+
+        /* ============ 自定义鼠标指针 ============ */
+        /* 素材：/src/cursors/  —— normal.cur / link.cur / help.cur */
+
+        /* 1) 全局默认指针 */
+        html,
+        body {
+            cursor: url('/src/cursors/normal.cur'), auto;
+        }
+
+        /* 2) 可点击元素 → link.cur（含 role="button" 与各类"按钮感"容器） */
+        a,
+        button,
+        .btn,
+        .chip,
+        .icon-btn,
+        .seq-seg,
+        [role="button"] {
+            cursor: url('/src/cursors/link.cur'), pointer;
+        }
+
+        /* 3) 带 tooltip 的术语 → help.cur */
+        .hover-hint {
+            cursor: url('/src/cursors/help.cur'), help;
+        }
+
+        /* 4) 必须：输入区回退系统文本光标，否则打字时看不到 I 型光标 */
+        input,
+        textarea,
+        [contenteditable="true"] {
+            cursor: auto;
+        }
+
+        /* 触屏设备上自定义光标完全无效 → 光标与 hover 副作用一起降级 */
+        @media (hover: none) {
+
+            html,
+            body,
+            a,
+            button,
+            .btn,
+            .chip,
+            .icon-btn,
+            .seq-seg,
+            .hover-hint,
+            [role="button"] {
+                cursor: auto;
+            }
+
+            /* 只撤"纯位移"类 hover；按钮的 skew 是常驻造型，不能一起清掉 */
+            .seq-seg:hover {
+                filter: none;
+                transform: none;
+            }
+        }
+
+        /* ============ 主题切换：模糊溶解 ============ */
+        ::view-transition-old(root) {
+            animation: none;
+            mix-blend-mode: normal;
+        }
+
+        ::view-transition-new(root) {
+            animation: theme-blur-dissolve .55s cubic-bezier(.65, .05, .36, 1) both;
+            background-color: var(--color-bg-light);
+        }
+
+        @keyframes theme-blur-dissolve {
+            from {
+                opacity: 0;
+                filter: blur(20px);
+                transform: scale(1.015);
+                /* 略放大，防止模糊边缘透出旧内容 */
+            }
+
+            to {
+                opacity: 1;
+                filter: blur(0);
+                transform: scale(1);
+            }
+        }
+
+        /* 兜底：不支持 View Transitions 时，旧底色铺满再淡出 */
+        .theme-dissolve {
+            position: fixed;
+            inset: 0;
+            z-index: 999998;
+            pointer-events: none;
+            opacity: 1;
+            transition: opacity .45s cubic-bezier(.65, .05, .36, 1);
+        }
+
+        /* 换肤冻结窗口需要放行遮罩自身，否则淡出会被吞掉 */
+        .theming .theme-dissolve {
+            transition: opacity .45s cubic-bezier(.65, .05, .36, 1) !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+
+            ::view-transition-old(root),
+            ::view-transition-new(root) {
+                animation: none !important;
+            }
+
+            * {
+                animation: none !important;
+                transition: none !important;
+            }
+
+            .js .reveal {
+                opacity: 1;
+                transform: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="topbar">
+        <div class="topbar__inner">
+            <span class="brand"><i></i>Password Lab</span>
+            <span class="topbar__crumb">/ pages / passwd / zxcvbn 研究台</span>
+            <div class="topbar__right">
+                <button class="icon-btn" id="themeBtn" type="button" aria-label="切换到深色模式"
+                    title="切换到深色模式" aria-pressed="false">
+                    <svg class="icon-btn__sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        focusable="false">
+                        <circle cx="12" cy="12" r="4.5" />
+                        <path
+                            d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" />
+                    </svg>
+                    <svg class="icon-btn__moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        focusable="false">
+                        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <main class="wrap">
+
+        <header class="hero reveal">
+            <span class="eyebrow">Zxcvbn 4.4.2 / 模式匹配</span>
+            <h1>密码强度检测器</h1>
+            <p class="lede">
+                它不数你用了几个字符种类。它模拟一个有字典、懂键盘、见过一万条泄露密码的攻击者，
+                <b>然后估算这个人要猜多少次才能撞上你</b>。
+            </p>
+            <div class="hero__meta">
+                <span class="tag tag--ok">纯前端 · 密码不离开浏览器</span>
+                <span class="tag tag--outline">本地词表 · 零网络请求</span>
+                <span class="tag tag--outline">8 组政策 · 6 组长度实验</span>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div class="col">
+
+                <!-- 01 输入 -->
+                <section class="card card--static reveal">
+                    <div class="card__head">
+                        <h2><span class="card__idx">01</span>输入</h2>
+                        <span class="card__meta">本地计算</span>
+                    </div>
+                    <div class="field">
+                        <input id="pw" type="password" autocomplete="off" spellcheck="false" maxlength="256"
+                            placeholder="输入密码开始分析，或者点下面的预设案例">
+                        <span class="field__len" id="pwLen" aria-live="polite">0 位</span>
+                        <button class="btn btn--ghost btn--sm" id="toggle" type="button">显示</button>
+                        <button class="btn btn--ghost btn--sm" id="clear" type="button">清空</button>
+                    </div>
+                    <div class="presets" id="presets">
+                        <span class="presets__label">试这些：</span>
+                    </div>
+                </section>
+
+                <!-- 02 判定结果 -->
+                <section class="card card--static reveal">
+                    <div class="card__head">
+                        <h2><span class="card__idx">02</span>判定结果</h2>
+                        <span class="card__meta" id="calcTime"></span>
+                    </div>
+                    <p class="card__sub">score 只是结论。真正有意思的是它怎么算出这个分数的。</p>
+
+                    <div id="emptyState" class="empty">还没有密码。丢点什么进来吧。</div>
+
+                    <div id="resultBody" class="hidden">
+                        <div class="score-row">
+                            <div class="meter" id="meter">
+                                <span></span><span></span><span></span><span></span><span></span>
+                            </div>
+                            <div class="score-label" id="scoreLabel">—</div>
+                        </div>
+
+                        <div class="guesses-big">
+                            <span class="num" id="guessesNum">—</span>
+                            <span class="unit">次猜测</span>
+                            <span class="exact" id="guessesExact"></span>
+                        </div>
+
+                        <!-- 长度 / 字符池 / 熵 -->
+                        <div class="tri">
+                            <div class="tri__cell"><span>长度</span><b id="mLen">—</b></div>
+                            <div class="tri__cell"><span>字符池</span><b id="mPool">—</b></div>
+                            <div class="tri__cell"><span>熵</span><b id="mBits">—</b></div>
+                        </div>
+                        <p class="tri__cap">
+                            熵 = 长度 × log₂(字符池)。<b>这是把每个字符当成独立随机得到的上限</b>，
+                            和上方的实测猜测次数常常差好几个数量级——差别全在结构上。
+                        </p>
+
+                        <!-- 可预测占比 + 最弱环节 -->
+                        <div class="struct">
+                            <div class="struct__head">
+                                <span>可预测字符占比</span>
+                                <b id="predPct">—</b>
+                            </div>
+                            <div class="predbar"><i id="predFill"></i></div>
+                            <p class="struct__note" id="predNote"></p>
+                            <p class="struct__weak" id="weakLine"></p>
+                        </div>
+
+                        <!-- 分档刻度 -->
+                        <div class="scale">
+                            <div class="struct__head">
+                                <span>在 zxcvbn 的分档刻度上</span>
+                                <b id="scaleNow">—</b>
+                            </div>
+                            <div class="scale__track" id="scaleTrack"></div>
+                            <p class="struct__note" id="scaleNote"></p>
+                        </div>
+
+                        <dl class="crack-grid" id="crackGrid"></dl>
+
+                        <!-- 撑得过哪道线 -->
+                        <div class="horizon">
+                            <div class="struct__head">
+                                <span>最快那条路能撑多久</span>
+                                <b id="horizonBadge">—</b>
+                            </div>
+                            <div class="horizon__track" id="horizonTrack"></div>
+                            <p class="struct__note" id="horizonNote"></p>
+                        </div>
+
+                        <p class="anchor" id="anchor"></p>
+
+                        <div class="charset" id="charset"></div>
+
+                        <!-- 改一改 -->
+                        <div class="whatif">
+                            <div class="struct__head">
+                                <span>改一改会怎样</span>
+                                <b id="whatifNow">—</b>
+                            </div>
+                            <div class="whatif__list" id="whatifList"></div>
+                        </div>
+
+                        <div class="feedback" id="feedback"></div>
+                    </div>
+                </section>
+
+                <!-- 实测佐证：单独卡片 -->
+                <section class="card card--static reveal proof-card">
+                    <div class="card__head">
+                        <h2><span class="card__idx">实测</span>几秒沦陷：拿显卡说话</h2>
+                        <span class="card__meta">RTX 5070 · hashcat 7.1.2 / openssl 3.2.3</span>
+                    </div>
+                    <p class="card__sub">
+                        上面「离线快哈希 · 1e10 次/秒」显示个位数，不是估算写错——<b>是真实发生的事</b>。下面是同一张卡上的实测记录。
+                    </p>
+
+                    <div class="proof">
+                        <p class="proof__lead">
+                            一个 8 位纯小写随机密码，用 MD5 存进库里。hashcat 从 <b>aaaaaaaa</b> 开始按掩码 <b>?l × 8</b> 穷举，
+                            <b>3 秒</b>命中。命中时已经试过 <b>132,924,309,504</b> 个候选，占整个 26<sup>8</sup> 空间的 63.65%。
+                        </p>
+
+                        <div class="proof__hero">
+                            <div class="proof__big">3<em>秒</em></div>
+                            <div class="proof__detail">
+                                <b>xzqwbvnm</b> · 8 位纯小写 · MD5<br>
+                                e3c089a831041b2bb992ba936964a1f8<br>
+                                59,224.8 MH/s · GPU 占用 98% · 65 °C
+                            </div>
+                        </div>
+
+                        <div class="proof__rates">
+                            <div><span>MD5</span><b>5.86e10/s</b></div>
+                            <div><span>SHA1</span><b>2.07e10/s</b></div>
+                            <div><span>SHA256</span><b>7.5e9/s</b></div>
+                            <div><span>bcrypt cost 5</span><b>7.6e4/s</b></div>
+                        </div>
+
+                        <p class="proof__note">
+                            所以 1e10 次/秒不是吹牛：单卡 MD5 比它还快 6 倍，SHA1 快 2 倍，SHA256 慢两成——页面取的是个偏保守的整数。
+                            同机 openssl 3.2.3 跑 CPU 只有 <b>8.2e6/s</b>，比显卡慢约 7000 倍；真正把速度压下来的是 <b>bcrypt / Argon2</b> 这类慢哈希。
+                            至于「强」密码为何只显示几秒：zxcvbn 把 score 3 的猜测次数封顶在 1e10，拿 1e10 次 ÷ 1e10 次/秒，就是个位数——<b>评级线正好撞上了速率假设</b>。
+                        </p>
+                    </div>
+                </section>
+
+                <!-- 03 常见密码要求 -->
+                <section class="card card--static reveal">
+                    <div class="card__head">
+                        <h2><span class="card__idx">03</span>常见密码要求</h2>
+                        <span class="card__meta" id="policyMeta"></span>
+                    </div>
+                    <p class="card__sub">
+                        同一个密码，换个系统可能就不让用。选一个真实场景，看它过不过——
+                        <b>顺便看看「合规」离「安全」有多远。</b>
+                    </p>
+
+                    <div class="presets" id="policyChips" style="margin-top:0;margin-bottom:12px"></div>
+
+                    <p class="policy__note" id="policyNote"></p>
+
+                    <ul class="rules" id="rules"></ul>
+
+                    <div class="verdict" id="policyVerdict"></div>
+
+                    <div class="policy__space" id="policySpace"></div>
+                </section>
+
+                <!-- 04 猜解路径 -->
+                <section class="card card--static hidden" id="seqCard">
+                    <div class="card__head">
+                        <h2><span class="card__idx">04</span>猜解路径</h2>
+                        <span class="card__meta" id="seqMeta"></span>
+                    </div>
+                    <p class="card__sub">
+                        zxcvbn 先把密码切成若干段，每段按「最省力的猜法」估一个次数，再把这些段拼成一条总路径。
+                        <b>条形的宽度就是这一段的猜测量级。</b>
+                    </p>
+                    <div class="seq-bar" id="seqBar"></div>
+                    <div class="seq-scale">
+                        <span>← 容易猜</span>
+                        <span>难猜 →</span>
+                    </div>
+                    <div class="matches" id="matches"></div>
+                </section>
+
+                <!-- 05 对照 -->
+                <section class="card card--static hidden" id="vsCard">
+                    <div class="card__head">
+                        <h2><span class="card__idx">05</span>教科书算法 vs zxcvbn</h2>
+                        <span class="card__meta">同一个密码，两套世界观</span>
+                    </div>
+                    <p class="card__sub">
+                        <b>教科书算法</b>指的是密码学教科书里那套「字符池熵」：先看密码用到了哪几类字符（小写 26 / 大写 26 / 数字 10 /
+                        符号约 33），把它们的并集当作字符池 N，再按 <b>H = 长度 × log₂N</b> 估熵，最后拿 2<sup>H</sup> 当猜测次数。
+                        它假设每个字符都是独立、均匀随机掷出来的——所以在这套眼光里，<b>P@ssw0rd</b> 和真随机串一样硬。
+                        左边就是它，右边是 zxcvbn。
+                    </p>
+                    <div class="vs">
+                        <div class="vs__col">
+                            <h3>字符池熵模型 <span>TEXTBOOK</span></h3>
+                            <div class="kv"><span>长度</span><b id="vLen">—</b></div>
+                            <div class="kv"><span>字符种类</span><b id="vKinds">—</b></div>
+                            <div class="kv"><span>字符池大小</span><b id="vPool">—</b></div>
+                            <div class="kv"><span>估算熵</span><b id="vBits">—</b></div>
+                            <div class="kv"><span>换算成猜测</span><b id="vTradGuess">—</b></div>
+                            <div class="vs__verdict" id="vTradVerdict">—</div>
+                        </div>
+                        <div class="vs__col vs__col--zx">
+                            <h3>zxcvbn <span>MATCHER</span></h3>
+                            <div class="kv"><span>识别到的结构</span><b id="vStruct">—</b></div>
+                            <div class="kv"><span>最长命中片段</span><b id="vLongest">—</b></div>
+                            <div class="kv"><span>分段数</span><b id="vSegs">—</b></div>
+                            <div class="kv"><span>估算熵</span><b id="vZxBits">—</b></div>
+                            <div class="kv"><span>估算猜测</span><b id="vZxGuess">—</b></div>
+                            <div class="vs__verdict" id="vZxVerdict">—</div>
+                        </div>
+                    </div>
+                    <p class="note" id="vsNote"></p>
+                </section>
+
+                <!-- 06 长度实验 -->
+                <section class="card card--static reveal">
+                    <div class="card__head">
+                        <h2><span class="card__idx">06</span>长度实验</h2>
+                        <span class="card__meta" id="chartStatus">固定结构 · 只让长度变</span>
+                    </div>
+                    <p class="card__sub">
+                        把结构锁死，只让长度一路涨上去。蓝线是 zxcvbn 的实测，灰虚线是教科书模型算出来的。
+                    </p>
+
+                    <div class="presets" id="structChips" style="margin-top:0;margin-bottom:12px"></div>
+
+                    <div class="chart-wrap">
+                        <svg id="chart" viewBox="0 0 760 340" role="img" aria-label="长度与猜测次数的对照曲线"></svg>
+                        <div class="tip" id="tip"></div>
+                    </div>
+                    <div class="chart-swipe">← 左右滑动看完整曲线 →</div>
+
+                    <div class="chart-legend">
+                        <span><i id="lgActual" style="background:#21a5e3"></i>zxcvbn 实测</span>
+                        <span><i id="lgNaive" style="background:#D4D4D4"></i>教科书模型（字符池<sup>长度</sup>）</span>
+                        <span><i id="lgRef" style="background:#F21B28"></i>离线快哈希 1 秒线</span>
+                    </div>
+
+                    <p class="chart-note" id="chartNote"></p>
+                </section>
+
+            </div>
+
+            <aside class="aside">
+                <section class="card card--static reveal">
+                    <div class="card__head">
+                        <h2>六种模式</h2>
+                    </div>
+                    <p class="card__sub">zxcvbn 认得的「套路」</p>
+                    <ul class="legend-list" id="legendList">
+                        <li><span class="dot" style="background:var(--viz-dict)"></span><span><b>词表命中</b>10000 条真实泄露密码、英文维基、人名、姓氏、影视台词</span></li>
+                        <li><span class="dot" style="background:var(--viz-repeat)"></span><span><b>重复结构</b>单字符重复、整段复制，都是同一个子空间</span></li>
+                        <li><span class="dot" style="background:var(--viz-seq)"></span><span><b>顺序串</b>abc、987、zyx 这类连续或等差</span></li>
+                        <li><span class="dot" style="background:var(--viz-spatial)"></span><span><b>键盘走位</b>在 QWERTY / 小键盘上连成一条线</span></li>
+                        <li><span class="dot" style="background:var(--viz-date)"></span><span><b>日期</b>生日、年份，连分隔符一起算</span></li>
+                        <li><span class="dot" style="background:var(--viz-brute)"></span><span><b>暴力段</b>没命中任何套路，才退化为逐字枚举</span></li>
+                    </ul>
+                </section>
+
+                <section class="card card--static reveal">
+                    <div class="card__head">
+                        <h2>三个坑</h2>
+                    </div>
+                    <p class="card__sub">用 zxcvbn 之前该知道的</p>
+                    <ul class="notes">
+                        <li><b>词表是英文的。</b>拼音、中文、国内手机号段都不在库里，中文密码大概率整段掉进暴力分支，被高估。</li>
+                        <li><b>暴力段按每字符 10 次算。</b>源码里 <code>BRUTEFORCE_CARDINALITY = 10</code>，不是真实字符池。所以高熵随机串的猜测数会明显偏低。</li>
+                        <li><b>guesses 是下界。</b>它假设攻击者已经拿到最优字典和最优顺序。真实世界只会更慢，不会更快。</li>
+                    </ul>
+                </section>
+
+                <section class="card card--static reveal">
+                    <div class="card__head">
+                        <h2>调研笔记</h2>
+                    </div>
+                    <blockquote class="quote">
+                        传统检测器试图计算密码有多少种可能，zxcvbn 则试图模拟攻击者会怎样猜这个密码。
+                        <cite>—— 写这篇文章的起因</cite>
+                    </blockquote>
+                </section>
+            </aside>
+        </div>
+
+        <footer class="footer">
+            <span class="brand" style="font-size:10.5px;padding:4px 10px">No Server</span>
+            <span>所有计算都在你的浏览器里完成，密码不会发往任何服务器，也不写入本地存储。</span>
+            <span class="footer__right">
+                <span class="mono">zxcvbn 4.4.2 · MIT</span>
+                <span class="mono" id="runTime">—</span>
+            </span>
+        </footer>
+    </main>
+
+    <!-- zxcvbn 4.4.2 · MIT · Dropbox · https://github.com/dropbox/zxcvbn · 本地副本，不联网 -->
+    <script src="./vendor/zxcvbn.js"></script>
+    <script>
+        (function () {
+            "use strict";
+
+            var $ = function (id) { return document.getElementById(id); };
+            var root = document.documentElement;
+
+            var SCORE_TEXT = ["极弱", "弱", "中等", "强", "极强"];
+            var SCORE_VAR = ["--score-0", "--score-1", "--score-2", "--score-3", "--score-4"];
+
+            function cssv(name, fallback) {
+                var v = getComputedStyle(root).getPropertyValue(name).trim();
+                return v || fallback;
+            }
+
+            var PATTERN = {
+                dictionary: { name: "词表命中", var: "--viz-dict" },
+                repeat: { name: "重复结构", var: "--viz-repeat" },
+                sequence: { name: "顺序串", var: "--viz-seq" },
+                spatial: { name: "键盘走位", var: "--viz-spatial" },
+                date: { name: "日期", var: "--viz-date" },
+                regex: { name: "正则特征", var: "--viz-regex" },
+                bruteforce: { name: "暴力段", var: "--viz-brute" }
+            };
+
+            function patColor(p) {
+                var item = PATTERN[p] || PATTERN.bruteforce;
+                return cssv(item.var, "#8A94A6");
+            }
+
+            var DICT_NAME = {
+                passwords: "常用密码",
+                english_wikipedia: "英文维基",
+                female_names: "女性名字",
+                male_names: "男性名字",
+                surnames: "姓氏",
+                us_tv_and_film: "英美影视"
+            };
+
+            var GRAPH_NAME = { qwerty: "QWERTY", dvorak: "Dvorak", keypad: "数字键盘", mac_keypad: "Mac 数字键盘" };
+            var SEQ_NAME = { lower: "小写字母", upper: "大写字母", digits: "数字", unicode: "字符编码" };
+
+            /* ---------------- 格式化 ---------------- */
+
+            function log10(x) { return Math.log(x) / Math.LN10; }
+            function pad(n) { return n < 10 ? "0" + n : String(n); }
+
+            function humanTime(sec) {
+                if (sec === Infinity) return "永远";
+                if (sec < 1) return "不到 1 秒";
+                if (sec < 60) return Math.round(sec) + " 秒";
+                if (sec < 3600) return Math.round(sec / 60) + " 分钟";
+                if (sec < 86400) return Math.round(sec / 3600) + " 小时";
+                if (sec < 2629800) return Math.round(sec / 86400) + " 天";
+                if (sec < 31557600) return Math.round(sec / 2629800) + " 个月";
+                var y = sec / 31557600;
+                if (y < 1000) return Math.round(y) + " 年";
+                if (y < 1e4) return (y / 1000).toFixed(1).replace(".0", "") + " 千年";
+                if (y < 1e8) return (y / 1e4).toFixed(1).replace(".0", "") + " 万年";
+                return "10^" + Math.round(log10(y)) + " 年";
+            }
+
+            function guessPow(v) {
+                var t = (v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, "");
+                return "10^" + (t === "" ? "0" : t);
+            }
+
+            function guessCount(g) {
+                if (g >= 1e6) return "≈ " + guessPow(log10(g));
+                return Math.round(g).toLocaleString("en-US");
+            }
+
+            function esc(s) {
+                return String(s).replace(/[&<>"]/g, function (c) {
+                    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+                });
+            }
+
+            function clip(s, n) {
+                return s.length <= n ? s : s.slice(0, Math.max(1, n - 1)) + "…";
+            }
+
+            /* 1e4 以下给带千分位的整数，再大就退回 10^n */
+            function powTxt(v) {
+                if (!isFinite(v) || v <= 0) return "—";
+                if (v < 1.05) return "1";
+                if (v < 10) return (Math.round(v * 10) / 10).toString().replace(/\.0$/, "");
+                if (v < 1e4) return Math.round(v).toLocaleString("en-US");
+                return guessPow(log10(v));
+            }
+
+            /* 按「1e10 次/秒 的算力、约 $0.7/小时」折算出美元 */
+            function costUSD(guesses) {
+                if (!isFinite(guesses) || guesses <= 0) return "";
+                var d = guesses / 1e10 * (0.7 / 3600);
+                if (d < 0.0001) return "< $0.0001";
+                if (d < 0.01) return "$" + d.toFixed(4);
+                if (d < 1) return "$" + d.toFixed(3);
+                if (d < 1e4) return "$" + d.toFixed(2);
+                if (d < 1e8) return "$" + Math.round(d).toLocaleString("en-US");
+                return guessPow(log10(d)) + " 美元";
+            }
+
+            /* 数量级锚点：挑一个离 guesses 最近的人类可感对象 */
+            var ANCHORS = [
+                { n: 1e2, name: "一个班的学生" },
+                { n: 1e3, name: "一个小镇的人" },
+                { n: 1e5, name: "一座体育场的人" },
+                { n: 1e6, name: "一座大城市的人" },
+                { n: 1e8, name: "一个中等国家的人" },
+                { n: 8e9, name: "全球人口" },
+                { n: 4e13, name: "一个人身上的细胞" },
+                { n: 2e16, name: "地球上的蚂蚁" },
+                { n: 7.5e18, name: "全球的沙粒" },
+                { n: 3e25, name: "一升水里的水分子" },
+                { n: 1e80, name: "可观测宇宙的原子" }
+            ];
+
+            function pickAnchor(n) {
+                var best = ANCHORS[0], bd = Infinity;
+                ANCHORS.forEach(function (a) {
+                    var d = Math.abs(log10(a.n) - log10(n));
+                    if (d < bd) { bd = d; best = a; }
+                });
+                return best;
+            }
+
+            /* 固定序列的填充尾巴：每次刷新数值不跳 */
+            var MIX_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789#%+?";
+
+            function randTail(n) {
+                var out = "";
+                for (var i = 0; i < n; i++) out += MIX_CHARS.charAt((i * 37 + 11) % MIX_CHARS.length);
+                return out;
+            }
+
+            /* ---------------- 教科书模型 ---------------- */
+
+            function textbook(pw) {
+                var pools = [];
+                if (/[a-z]/.test(pw)) pools.push(26);
+                if (/[A-Z]/.test(pw)) pools.push(26);
+                if (/[0-9]/.test(pw)) pools.push(10);
+                if (/[^a-zA-Z0-9]/.test(pw)) pools.push(33);
+
+                var pool = pools.reduce(function (a, b) { return a + b; }, 0);
+                var bits = pw.length ? pw.length * Math.log(pool || 1) / Math.LN2 : 0;
+                var score = bits < 28 ? 0 : bits < 36 ? 1 : bits < 60 ? 2 : bits < 128 ? 3 : 4;
+
+                return {
+                    len: pw.length,
+                    kinds: pools.length,
+                    pool: pool,
+                    bits: bits,
+                    log10guesses: bits * Math.log10(2),
+                    score: score
+                };
+            }
+
+            /* ---------------- 政策引擎 ---------------- */
+
+            var POLICIES = [
+                {
+                    id: "bank",
+                    name: "银行卡 / 支付密码",
+                    meta: "6 位纯数字",
+                    note: "大多数银行的取款密码就是 6 位纯数字——没有字母、没有符号、位置也不够。10⁶ = 100 万种组合。",
+                    spec: { lengths: [6], digitsOnly: true, blockPattern: true }
+                },
+                {
+                    id: "campus",
+                    name: "作者的校园网",
+                    meta: "6 或 8 位纯数字",
+                    note: "作者学校的规定：只能是 6 位或者 8 位，只能是数字。5 位不行，7 位也不行，9 位更不行，字母想都别想。这套规则唯一确定的产出，是让全校师生的密码长得像同一批——而且能被同一本字典一次全收。",
+                    spec: { lengths: [6, 8], digitsOnly: true }
+                },
+                {
+                    id: "pin",
+                    name: "手机锁屏 PIN",
+                    meta: "4–6 位数字",
+                    note: "iOS 默认 6 位数字，安卓允许 4 位。系统通常会在多次错误后熔断，这一点数字模型算不进去。",
+                    spec: { min: 4, max: 6, digitsOnly: true, blockPattern: true }
+                },
+                {
+                    id: "loose",
+                    name: "宽松网站注册",
+                    meta: "6+ 位 · 不限字符",
+                    note: "只要求 6 位，不挑字符种类——最省事的注册表单。规则几乎没设下限，于是「123456」这种史上最高频的密码也能一次过。",
+                    spec: { min: 6, max: 32, pool: 10 }
+                },
+                {
+                    id: "normal",
+                    name: "一般网站注册",
+                    meta: "8–20 位 · 2 类字符",
+                    note: "8–20 位、至少两种字符（通常是字母加数字）、不许空格。国内大多数社区和电商就是这个配方——它挡住了纯数字，但挡不住「woaini1314」这类。",
+                    spec: { min: 8, max: 20, classes: 2, noSpace: true }
+                },
+                {
+                    id: "strict",
+                    name: "严格网站注册",
+                    meta: "12+ 位 · 4 类字符",
+                    note: "12 位起，大小写、数字、符号一个都不能少，还不许出现连续或重复，最后再过一道强度线。规则很唬人，代价是用户要么记不住，要么写在便利贴上。",
+                    spec: { min: 12, max: 64, classes: 4, noSpace: true, blockPattern: true, minScore: 2 }
+                },
+                {
+                    id: "gov",
+                    name: "政务 / 校园系统",
+                    meta: "8–20 位 · 3 类字符",
+                    note: "国内最常见的形态：8–20 位，必须混大小写和数字，有的还强制加符号，且不允许空格。",
+                    spec: { min: 8, max: 20, classes: 3, noSpace: true }
+                },
+                {
+                    id: "corp",
+                    name: "企业内网 / AD 域",
+                    meta: "12+ 位 · 3 类字符",
+                    note: "域账号通常 90 天强制改密，于是大家集体在末尾加数字——这条规则反而制造了可预测的模式。",
+                    spec: { min: 12, max: 128, classes: 3, blockPattern: true }
+                },
+                {
+                    id: "vault",
+                    name: "密码库主密码",
+                    meta: "12+ 位 · zxcvbn ≥3",
+                    note: "主密码是唯一不需要记忆随机串的地方——它保护的是「其他所有密码」，所以要求可以高到离谱。",
+                    spec: { min: 12, max: 128, classes: 3, minScore: 3 }
+                },
+                {
+                    id: "nist",
+                    name: "NIST SP 800-63B",
+                    meta: "8+ 位 · zxcvbn ≥2",
+                    note: "NIST 明确不建议强制字符种类，也不建议定期改密；只看长度和是否在黑名单里。和上面几家几乎是反着来的。",
+                    spec: { min: 8, max: 64, minScore: 2 }
+                },
+                {
+                    id: "legacy",
+                    name: "老旧系统（8 位上限）",
+                    meta: "正好 8 位 · 2 类字符",
+                    note: "上世纪的数据库字段就这么长。它把上限锁死在 8 位，直接封死了「用长密码换强度」这条路。",
+                    spec: { min: 8, max: 8, classes: 2 }
+                }
+            ];
+
+            function charClasses(pw) {
+                var n = 0;
+                if (/[a-z]/.test(pw)) n++;
+                if (/[A-Z]/.test(pw)) n++;
+                if (/[0-9]/.test(pw)) n++;
+                if (/[^a-zA-Z0-9]/.test(pw)) n++;
+                return n;
+            }
+
+            /* 连续 n 位全同，或字符码连续递增 / 递减 */
+            function hasWeakRun(pw, n) {
+                n = n || 3;
+                if (pw.length < n) return false;
+                for (var i = 0; i <= pw.length - n; i++) {
+                    var seg = pw.slice(i, i + n);
+                    var same = true, asc = true, desc = true;
+                    for (var k = 1; k < n; k++) {
+                        var d = seg.charCodeAt(k) - seg.charCodeAt(k - 1);
+                        if (seg.charAt(k) !== seg.charAt(0)) same = false;
+                        if (d !== 1) asc = false;
+                        if (d !== -1) desc = false;
+                    }
+                    if (same || asc || desc) return seg;
+                }
+                return false;
+            }
+
+            function policyPool(L) {
+                if (L.pool) return L.pool;
+                if (L.digitsOnly) return 10;
+                if (L.classes >= 4) return 94;
+                if (L.classes >= 3) return 85;
+                if (L.classes >= 2) return 62;
+                return 94;
+            }
+
+            function policyMinLen(L) {
+                if (L.lengths) return Math.min.apply(null, L.lengths);
+                return L.min || 1;
+            }
+
+            function buildRules(pw, L, result) {
+                var rules = [];
+
+                var lenOk, lenDesc;
+                if (L.lengths) {
+                    // 离散长度集合：只能 6 或 8，7 位就是不行
+                    lenOk = L.lengths.indexOf(pw.length) !== -1;
+                    lenDesc = "只能是 " + L.lengths.join(" 位或 ") + " 位";
+                } else {
+                    lenOk = pw.length >= L.min && pw.length <= (L.max || 9999);
+                    lenDesc = L.max && L.min === L.max ? "必须正好 " + L.min + " 位" : L.min + "–" + (L.max || "∞") + " 位";
+                }
+
+                rules.push({ label: "长度", desc: lenDesc, ok: lenOk, val: pw.length + " 位" });
+
+                if (L.digitsOnly) {
+                    var onlyDigits = /^[0-9]*$/.test(pw);
+                    rules.push({ label: "字符集", desc: "只允许数字 0–9", ok: onlyDigits, val: onlyDigits ? "纯数字" : "含其他字符" });
+                } else if (L.classes > 0) {
+                    var c = charClasses(pw);
+                    rules.push({
+                        label: "字符种类",
+                        desc: "至少 " + L.classes + " 类（小写 / 大写 / 数字 / 符号）",
+                        ok: c >= L.classes,
+                        val: c + " 类"
+                    });
+                }
+
+                if (L.noSpace) {
+                    var sp = /\s/.test(pw);
+                    rules.push({ label: "空白字符", desc: "不允许空格", ok: !sp, val: sp ? "含空格" : "无" });
+                }
+
+                if (L.blockPattern) {
+                    var bad = hasWeakRun(pw, 3);
+                    rules.push({
+                        label: "禁止连续与重复",
+                        desc: "不能出现 3 位以上重复或顺序",
+                        ok: !bad,
+                        val: bad ? "「" + bad + "」" : "未检测到"
+                    });
+                }
+
+                if (L.minScore > 0) {
+                    var sc = result ? result.score : -1;
+                    rules.push({
+                        label: "强度下限",
+                        desc: "zxcvbn 至少 " + L.minScore + " 分",
+                        ok: sc >= L.minScore,
+                        val: sc < 0 ? "—" : sc + " 分"
+                    });
+                }
+
+                return rules;
+            }
+
+            var policyState = { id: "bank" };
+
+            function currentPolicy() {
+                return POLICIES.filter(function (p) { return p.id === policyState.id; })[0];
+            }
+
+            function renderPolicyChips() {
+                var box = $("policyChips");
+                box.innerHTML = '<span class="presets__label">场景：</span>' + POLICIES.map(function (p) {
+                    return '<button class="chip" type="button" data-policy="' + p.id + '"' +
+                        (p.id === policyState.id ? ' aria-pressed="true"' : "") + ">" + p.name + "</button>";
+                }).join("");
+            }
+
+            function renderPolicy() {
+                var p = currentPolicy();
+                if (!p) return;
+                var L = p.spec;
+                var pw = state.pw;
+                var result = state.result;
+
+                $("policyMeta").textContent = p.meta;
+                $("policyNote").textContent = p.note;
+
+                var rules = buildRules(pw, L, result);
+                var idle = !pw;
+
+                $("rules").innerHTML = rules.map(function (r) {
+                    var cls = idle ? "is-idle" : (r.ok ? "is-pass" : "is-fail");
+                    var dot = idle ? "dot--idle" : (r.ok ? "dot--ok is-pass" : "dot--bad");
+                    return '<li class="rule ' + cls + '">' +
+                        '<span class="dot ' + dot + '"></span>' +
+                        '<span class="rule__label">' + r.label + '<span class="rule__desc">' + r.desc + "</span></span>" +
+                        '<span class="rule__val">' + (idle ? "—" : esc(r.val)) + "</span>" +
+                        "</li>";
+                }).join("");
+
+                var v = $("policyVerdict");
+                if (idle) {
+                    v.className = "verdict";
+                    v.innerHTML = '<div class="verdict__head">等待输入</div>输入一个密码，这里会给出合规结论。';
+                } else {
+                    var allPass = rules.every(function (r) { return r.ok; });
+                    var score = result.score;
+                    var head, body, tone;
+
+                    if (allPass && score <= 1) {
+                        tone = "verdict--warn";
+                        head = "合规，但很脆";
+                        body = "这套规则放行了它。可 zxcvbn 只估出 <b>" + guessPow(log10(result.guesses)) +
+                            "</b> 次猜测——规则管的是形式，不是强度。";
+                    } else if (allPass) {
+                        tone = "verdict--pass";
+                        head = "通过";
+                        body = "规则和强度这次站在同一边：既满足要求，" + guessPow(log10(result.guesses)) + " 次猜测也确实不好猜。";
+                    } else if (score >= 3) {
+                        tone = "verdict--warn";
+                        head = "不合规，但它很强";
+                        body = "zxcvbn 给到 <b>" + guessPow(log10(result.guesses)) +
+                            "</b> 次猜测，可这家系统不收。它的规则和真实风险不是一回事。";
+                    } else {
+                        tone = "verdict--fail";
+                        head = "不通过";
+                        body = "既不合规，也确实弱。这次两套标准难得地意见一致。";
+                    }
+
+                    v.className = "verdict " + tone;
+                    v.innerHTML = '<div class="verdict__head">' + head + "</div>" + body;
+                }
+
+                var pool = policyPool(L);
+                var minLen = policyMinLen(L);
+                var spaceLog = minLen * Math.log10(pool);
+                $("policySpace").innerHTML =
+                    "<span>规则下限 <b>" + minLen + " 位</b></span>" +
+                    "<span>最宽松的组合空间 <b>" + guessPow(spaceLog) + "</b></span>" +
+                    "<span>zxcvbn 估计 <b>" + (idle ? "—" : guessPow(log10(result.guesses))) + "</b></span>";
+            }
+
+            /* ---------------- 主流程 ---------------- */
+
+            var input = $("pw");
+            var state = { pw: "", result: null };
+            var timer = null;
+
+            /* 输入框右侧的长度读数：跟手更新，不等 debounce */
+            function syncLen() {
+                var n = input.value.length;
+                var el = $("pwLen");
+                el.textContent = n + " 位";
+                el.classList.toggle("is-active", n > 0);
+            }
+
+            function analyze(pw) {
+                state.pw = pw;
+                syncLen();
+
+                if (!pw) {
+                    state.result = null;
+                    $("emptyState").classList.remove("hidden");
+                    $("resultBody").classList.add("hidden");
+                    $("seqCard").classList.add("hidden");
+                    $("vsCard").classList.add("hidden");
+                    $("calcTime").textContent = "";
+                    chart.setCurrent(null);
+                    renderPolicy();
+                    return;
+                }
+
+                var r = zxcvbn(pw);
+                state.result = r;
+
+                $("emptyState").classList.add("hidden");
+                $("resultBody").classList.remove("hidden");
+                $("seqCard").classList.remove("hidden");
+                $("vsCard").classList.remove("hidden");
+
+                renderScore(r);
+                renderInsight(r, pw);
+                renderPolicy();
+                renderSequence(r);
+                renderCompare(r, pw);
+                chart.setCurrent(pw);
+            }
+
+            function renderScore(r) {
+                var segs = $("meter").children;
+                var color = cssv(SCORE_VAR[r.score], "#21a5e3");
+                for (var i = 0; i < segs.length; i++) {
+                    segs[i].style.background = i <= r.score ? color : "";
+                }
+
+                var label = $("scoreLabel");
+                label.textContent = SCORE_TEXT[r.score];
+                label.style.color = color;
+
+                $("guessesNum").textContent = guessCount(r.guesses);
+
+                var exactEl = $("guessesExact");
+                if (r.guesses >= 1e6) {
+                    exactEl.textContent = "（约 " + Number(r.guesses).toExponential(2) + " 次）";
+                    exactEl.style.display = "";
+                } else {
+                    exactEl.textContent = "";
+                    exactEl.style.display = "none";
+                }
+
+                var rows = [
+                    ["离线快哈希", "1e10 次/秒", r.crack_times_seconds.offline_fast_hashing_1e10_per_second,
+                        "租了几张显卡的团伙", true],
+                    ["离线慢哈希", "1e4 次/秒", r.crack_times_seconds.offline_slow_hashing_1e4_per_second,
+                        "拿到数据库副本的人", false],
+                    ["在线无限速", "10 次/秒", r.crack_times_seconds.online_no_throttling_10_per_second,
+                        "没做限速的登录接口", false],
+                    ["在线限速", "100 次/小时", r.crack_times_seconds.online_throttling_100_per_hour,
+                        "正常网站该有的防线", false]
+                ];
+
+                $("crackGrid").innerHTML = rows.map(function (row) {
+                    var html = '<div class="panel"><dt>' + row[0] + ' <em>' + row[1] + "</em></dt><dd>" +
+                        humanTime(row[2]) + '<span class="who">' + row[3] + "</span>";
+                    if (row[4]) {
+                        var usd = costUSD(r.guesses);
+                        if (usd) html += '<span class="cost">约 ' + usd + "（按 $0.7/小时算）</span>";
+                    }
+                    return html + "</dd></div>";
+                }).join("");
+
+                var fb = [];
+                if (r.feedback.warning) {
+                    fb.push('<div class="fb fb--warn"><span class="mark">警告</span><span>' + esc(r.feedback.warning) + "</span></div>");
+                }
+                r.feedback.suggestions.forEach(function (s) {
+                    fb.push('<div class="fb"><span class="mark">建议</span><span>' + esc(s) + "</span></div>");
+                });
+                if (!fb.length) {
+                    fb.push('<div class="fb"><span class="mark">状态</span><span>zxcvbn 没找到明显的套路，也没给出建议。</span></div>');
+                }
+                $("feedback").innerHTML = fb.join("");
+
+                $("calcTime").textContent = (r.calc_time < 1 ? "< 1" : r.calc_time) + " ms";
+            }
+
+            /* ---------------- 判定结果 · 分层补充 ---------------- */
+
+            var THRESHOLDS = [3, 6, 8, 10];
+            var SCALE_MAX = 16;
+            var HORIZON_MAX = 12;
+
+            function renderInsight(r, pw) {
+                var t = textbook(pw);
+                var seq = r.sequence || [];
+                var len = pw.length;
+                var lg = log10(r.guesses);
+
+                /* 长度 / 字符池 / 熵 */
+                $("mLen").innerHTML = len + " <em>位</em>";
+                $("mPool").innerHTML = (t.pool || 0) + " <em>种</em>";
+                $("mBits").innerHTML = t.bits.toFixed(1) + " <em>bit</em>";
+
+                /* 可预测字符占比 */
+                var pred = 0;
+                seq.forEach(function (m) {
+                    if (m.pattern !== "bruteforce") pred += (m.j - m.i + 1);
+                });
+                var predRatio = len ? pred / len : 0;
+
+                $("predPct").textContent = pred + " / " + len + " 位 · " + Math.round(predRatio * 100) + "%";
+
+                var fill = $("predFill");
+                fill.style.width = (predRatio * 100).toFixed(1) + "%";
+                fill.style.background = predRatio >= 0.6 ? cssv("--color-danger", "#F21B28")
+                    : predRatio >= 0.3 ? cssv("--score-2", "#E0A81A")
+                        : cssv("--color-success", "#169B5B");
+
+                if (!pred) {
+                    $("predNote").innerHTML = "没有一位能命中它的套路，<b>整串都走暴力枚举</b>。" +
+                        (r.score >= 3
+                            ? "这是 zxcvbn 眼里最理想的情况。"
+                            : "可惜只有 " + len + " 位，枚举量并不大。");
+                } else if (pred === len) {
+                    $("predNote").innerHTML = "<b>整串都在它的套路库里</b>，一次暴力枚举都没用上。再长也只是把同一个套路拉长。";
+                } else {
+                    $("predNote").innerHTML = "其中 <b>" + pred + " 位</b>能被字典、键盘、日期或重复直接命中，" +
+                        "攻击者只需要猜剩下的 <b>" + (len - pred) + " 位</b>。";
+                }
+
+                /* 最薄弱环节 */
+                var weak = seq.reduce(function (a, m) {
+                    return m.guesses_log10 < a.guesses_log10 ? m : a;
+                }, seq[0]);
+                var wName = (PATTERN[weak.pattern] || PATTERN.bruteforce).name;
+                var weakEl = $("weakLine");
+                var isBrute = weak.pattern === "bruteforce";
+                var wLen = weak.j - weak.i + 1;
+                /* 整串已经够强，或者这段是足够长的暴力段，都不该标红 */
+                var ok = r.score >= 3 || (isBrute && r.score >= 2 && wLen >= 6);
+
+                if (seq.length === 1 && isBrute) {
+                    weakEl.innerHTML = ok
+                        ? "只有一段，而且是暴力段——<b>没有可挑的结构弱点</b>，攻击者只能逐字枚举。"
+                        : "整串都是暴力段，确实没有结构可挑——但它<b>太短了</b>，枚举几步就到底。";
+                } else if (seq.length === 1) {
+                    weakEl.innerHTML = "整串只有一段（<b>" + wName + "</b>），它就是全部：" +
+                        "<code>" + esc(clip(weak.token, 20)) + "</code> 值 <b>10^" +
+                        weak.guesses_log10.toFixed(1) + "</b> 次。";
+                } else if (isBrute) {
+                    weakEl.innerHTML = (ok ? "唯一没有套路可抄的一段" : "最弱的一环") +
+                        "：<code>" + esc(clip(weak.token, 20)) + "</code>（暴力段，第 " +
+                        (weak.i + 1) + "–" + (weak.j + 1) + " 位）只值 <b>10^" +
+                        weak.guesses_log10.toFixed(1) + "</b> 次" +
+                        (ok ? "——攻击者只能在这里逐字枚举，没有字典能帮他。"
+                            : "，而整串是 <b>10^" + lg.toFixed(1) + "</b> 次——这段确实没套路可抄，但它也不长，枚举几下就到。");
+                } else {
+                    weakEl.innerHTML = (ok ? "最短的一块板" : "最弱的一环") +
+                        "：<code>" + esc(clip(weak.token, 20)) + "</code>（" + wName + "，第 " +
+                        (weak.i + 1) + "–" + (weak.j + 1) + " 位）只值 <b>10^" +
+                        weak.guesses_log10.toFixed(1) + "</b> 次，而整串是 <b>10^" + lg.toFixed(1) + "</b> 次。";
+                }
+                weakEl.className = "struct__weak" + (ok ? " is-ok" : "");
+
+                /* 分档刻度 */
+                var nowPct = Math.min(lg / SCALE_MAX, 1) * 100;
+                var ticks = THRESHOLDS.map(function (v) {
+                    return '<span class="scale__tick" style="left:' + (v / SCALE_MAX * 100).toFixed(2) +
+                        '%"><em>10^' + v + "</em></span>";
+                }).join("");
+
+                $("scaleTrack").innerHTML =
+                    '<i class="scale__rail"></i>' +
+                    '<i class="scale__fill" style="width:' + nowPct.toFixed(2) + '%"></i>' +
+                    ticks +
+                    '<span class="scale__now" style="left:' + nowPct.toFixed(2) + '%"></span>';
+
+                $("scaleNow").textContent = "10^" + lg.toFixed(1);
+
+                if (r.score >= 4) {
+                    $("scaleNote").innerHTML = "已经在最高档。<b>10^10 以上没有更高的评级</b>——过了这条线，分数本身就不再告诉你什么了。" +
+                        (lg > SCALE_MAX ? "（这根轴到 10^16 为止，它已经跑出右端了）" : "");
+                } else {
+                    var need = THRESHOLDS[r.score];
+                    var mult = Math.pow(10, need - lg);
+                    $("scaleNote").innerHTML = mult < 1.05
+                        ? "已经贴在「" + SCORE_TEXT[r.score + 1] + "」的 <b>10^" + need + "</b> 线上，只差一点。"
+                        : "离「" + SCORE_TEXT[r.score + 1] + "」的 <b>10^" + need + "</b> 还差 <b>×" +
+                        powTxt(mult) + "</b>。";
+                }
+
+                /* 时间锚点 */
+                var fastest = r.crack_times_seconds.offline_fast_hashing_1e10_per_second;
+                var hLog = isFinite(fastest)
+                    ? Math.max(0, Math.min(log10(Math.max(fastest, 1)), HORIZON_MAX))
+                    : HORIZON_MAX;
+                var hPct = hLog / HORIZON_MAX * 100;
+
+                var refs = [
+                    { at: log10(30 * 60), label: "会话 30 分", pos: "is-top" },
+                    { at: log10(90 * 86400), label: "改密 90 天", pos: "is-bot" },
+                    { at: log10(5 * 31557600), label: "设备 5 年", pos: "is-top" }
+                ].map(function (x) {
+                    return '<span class="horizon__ref" style="left:' + (x.at / HORIZON_MAX * 100).toFixed(2) +
+                        '%"><em class="' + x.pos + '">' + x.label + "</em></span>";
+                }).join("");
+
+                var toneKey = hLog >= 8.2 ? "--color-success" : hLog >= 6.89 ? "--score-3"
+                    : hLog >= 3.26 ? "--score-2" : "--color-danger";
+
+                $("horizonTrack").innerHTML =
+                    '<i class="horizon__rail"></i>' +
+                    '<i class="horizon__fill" style="width:' + hPct.toFixed(2) + "%;background:" +
+                    cssv(toneKey, "#21a5e3") + '"></i>' + refs;
+
+                var badge = $("horizonBadge");
+                if (hLog >= 8.2) {
+                    badge.textContent = "三道线全过";
+                    badge.style.color = cssv("--color-success", "#169B5B");
+                    $("horizonNote").innerHTML = "会话超时、90 天强制改密、这台设备的寿命——<b>三件事都等不到它被破开</b>。";
+                } else if (hLog >= 6.89) {
+                    badge.textContent = "过两道";
+                    badge.style.color = cssv("--score-3", "#21a5e3");
+                    $("horizonNote").innerHTML = "撑得过一次会话，也撑得过 90 天改密周期，<b>但撑不到这台设备退休</b>。";
+                } else if (hLog >= 3.26) {
+                    badge.textContent = "只过一次会话";
+                    badge.style.color = cssv("--score-2", "#E0A81A");
+                    $("horizonNote").innerHTML = "一次会话之内它是安全的。<b>撑不到第一次强制改密</b>——90 天里足够被撞开。";
+                } else {
+                    badge.textContent = "会话都撑不过";
+                    badge.style.color = cssv("--color-danger", "#F21B28");
+                    $("horizonNote").innerHTML = "<b>比一次会话还短。</b>攻击者在你还没打完这行字的时候就撞上了。";
+                }
+
+                /* 人类尺度 */
+                var anc = pickAnchor(r.guesses);
+                var ar = r.guesses / anc.n;
+                $("anchor").innerHTML = "10^" + lg.toFixed(1) + " 次，量级上约等于「<b>" + anc.name + "</b>」的 " +
+                    (ar >= 1 ? "<b>" + powTxt(ar) + " 倍</b>。" : "<b>" + Math.round(ar * 100) + "%</b>。");
+
+                /* 字符构成 */
+                var cLower = (pw.match(/[a-z]/g) || []).length;
+                var cUpper = (pw.match(/[A-Z]/g) || []).length;
+                var cDigit = (pw.match(/[0-9]/g) || []).length;
+                var cSpace = (pw.match(/\s/g) || []).length;
+                var cWide = (pw.match(/[^\x00-\x7F]/g) || []).length;
+                var cSym = Math.max(0, len - cLower - cUpper - cDigit - cSpace - cWide);
+
+                var chHtml = [["小写", cLower], ["大写", cUpper], ["数字", cDigit], ["符号", cSym], ["空格", cSpace]]
+                    .map(function (c) {
+                        return '<span class="charset__cell' + (c[1] ? "" : " is-zero") + '">' + c[0] +
+                            " <b>" + c[1] + "</b></span>";
+                    }).join("");
+
+                if (cWide) {
+                    chHtml += '<span class="charset__cell is-note hover-hint" title="zxcvbn 的词表是英文的，非 ASCII 字符基本只能掉进暴力段，强度会被高估">' +
+                        "非 ASCII <b>" + cWide + "</b></span>";
+                }
+                $("charset").innerHTML = chHtml;
+
+                /* 改一改会怎样 */
+                $("whatifNow").textContent = "现在 10^" + lg.toFixed(1);
+
+                var out = [];
+
+                function wRow(label, logv, theory) {
+                    var d = logv - lg;
+                    var cls = theory ? " is-theory" : Math.abs(d) < 0.05 ? " is-flat" : d > 0 ? "" : " is-down";
+                    var tag = theory ? "" : Math.abs(d) < 0.05 ? "±0"
+                        : (d > 0 ? "×" : "÷") + powTxt(Math.pow(10, Math.abs(d)));
+                    return '<div class="whatif__row' + cls + '"><span>' + label + "</span><b>10^" +
+                        logv.toFixed(1) + "</b><em>" + tag + "</em></div>";
+                }
+
+                if (len <= 80) {
+                    [[1, "末尾加 1 位随机字符"], [4, "末尾加 4 位随机混编"]].forEach(function (c) {
+                        var nr = zxcvbn(pw + randTail(c[0]));
+                        out.push(wRow(c[1], log10(nr.guesses)));
+                    });
+                    if (len < 16) {
+                        var nr2 = zxcvbn(pw + randTail(16 - len));
+                        out.push(wRow("补到 16 位随机混编", log10(nr2.guesses)));
+                    }
+                } else {
+                    out.push('<div class="whatif__row is-flat"><span>密码超过 80 位，跳过模拟</span><b>—</b><em></em></div>');
+                }
+
+                out.push(wRow("换成 4 词 Diceware（理论）", 4 * log10(7776), true));
+
+                $("whatifList").innerHTML = out.join("");
+            }
+
+            function renderSequence(r) {
+                var seq = r.sequence;
+                var total = seq.reduce(function (a, m) { return a + m.guesses_log10; }, 0) || 1;
+
+                $("seqBar").innerHTML = seq.map(function (m) {
+                    var p = PATTERN[m.pattern] || PATTERN.bruteforce;
+                    var pct = Math.max(6, (m.guesses_log10 / total) * 100);
+                    return '<div class="seq-seg" style="flex:' + pct + ";background:" + cssv(p.var, "#8A94A6") +
+                        '" title="' + p.name + "：" + esc(clip(m.token, 40)) + " → 10^" + m.guesses_log10.toFixed(2) +
+                        '"></div>';
+                }).join("");
+
+                $("matches").innerHTML = seq.map(function (m) {
+                    var p = PATTERN[m.pattern] || PATTERN.bruteforce;
+                    var guessTxt = m.guesses >= 1e4 ? "10^" + m.guesses_log10.toFixed(2) : Math.round(m.guesses);
+                    return '<div class="match">' +
+                        '<span class="dot" style="background:' + cssv(p.var, "#8A94A6") + '"></span>' +
+                        "<div>" +
+                        '<div class="match__top"><span class="match__name" style="color:' + cssv(p.var, "#8A94A6") + '">' +
+                        p.name + "</span><code>" + esc(clip(m.token, 48)) + "</code>" +
+                        '<span class="match__pos">' + (m.i + 1) + "–" + (m.j + 1) + "</span></div>" +
+                        '<div class="match__why">' + explain(m) + "</div>" +
+                        "</div>" +
+                        '<div class="match__g">' + guessTxt + "<small>次猜测</small></div>" +
+                        "</div>";
+                }).join("");
+
+                var names = seq.map(function (m) { return (PATTERN[m.pattern] || {}).name || m.pattern; });
+                var uniq = names.filter(function (v, i) { return names.indexOf(v) === i; });
+                $("seqMeta").textContent = seq.length + " 段 · " + uniq.join(" / ");
+            }
+
+            function explain(m) {
+                switch (m.pattern) {
+                    case "dictionary": {
+                        var parts = [];
+                        parts.push("词表 <b>" + esc(DICT_NAME[m.dictionary_name] || m.dictionary_name) +
+                            "</b> 里排第 <b>" + m.rank + "</b> 的 <b>" + esc(m.matched_word) + "</b>");
+                        if (m.reversed) parts.push("写的时候整个倒过来了");
+                        if (m.l33t) parts.push("l33t 替换：" + esc(m.sub_display));
+                        if (m.uppercase_variations > 1) parts.push("大小写变体 ×" + m.uppercase_variations);
+                        if (m.l33t_variations > 1) parts.push("替换变体 ×" + m.l33t_variations);
+                        return parts.join("；");
+                    }
+                    case "repeat":
+                        return "基底 <b>" + esc(clip(m.base_token, 16)) + "</b> 原样重复 <b>" + m.repeat_count +
+                            "</b> 次。攻击者只需要猜基底和次数，不需要猜每一个字符。";
+                    case "sequence":
+                        return "按 <b>" + (SEQ_NAME[m.sequence_name] || m.sequence_name) + "</b> " +
+                            (m.ascending ? "递增" : "递减") + "排列，步长固定，属于一个很窄的子空间。";
+                    case "spatial":
+                        return "在 <b>" + (GRAPH_NAME[m.graph] || m.graph) + "</b> 键盘上连成一条线，转向 <b>" +
+                            m.turns + "</b> 次" + (m.shifted_count ? "，按住 Shift 走了 " + m.shifted_count + " 步" : "") + "。";
+                    case "date":
+                        return "能被读成日期 <b>" + m.year + "-" + pad(m.month) + "-" + pad(m.day) + "</b>" +
+                            (m.separator ? "，分隔符是 <b>" + esc(m.separator) + "</b>" : "") + "。";
+                    case "regex":
+                        return "命中内置正则 <b>" + esc(m.regex_name) + "</b>，说明它属于某类有规律的串。";
+                    case "bruteforce":
+                        return "没有命中任何模式。这一段退化成逐字符枚举，每个字符按 <b>10</b> 次猜测计。";
+                    default:
+                        return "";
+                }
+            }
+
+            function renderCompare(r, pw) {
+                var t = textbook(pw);
+                var zLog = log10(r.guesses);
+
+                $("vLen").textContent = pw.length;
+                $("vKinds").textContent = t.kinds + " 类";
+                $("vPool").textContent = t.pool;
+                $("vBits").textContent = t.bits.toFixed(1) + " bit";
+                $("vTradGuess").textContent = t.log10guesses >= 4 ? guessPow(t.log10guesses) : Math.round(Math.pow(2, t.bits));
+                $("vTradVerdict").textContent = "判为「" + SCORE_TEXT[t.score] + "」";
+                $("vTradVerdict").style.color = cssv(SCORE_VAR[t.score], "#21a5e3");
+
+                var seq = r.sequence;
+                var longest = seq.reduce(function (a, m) { return m.token.length > a.token.length ? m : a; }, seq[0]);
+                var struct = (PATTERN[longest.pattern] || {}).name || longest.pattern;
+
+                $("vStruct").textContent = struct;
+                $("vLongest").textContent = longest.token.length + " / " + pw.length + " 字符";
+                $("vSegs").textContent = seq.length + " 段";
+                $("vZxBits").textContent = (zLog / Math.log10(2)).toFixed(1) + " bit";
+                $("vZxGuess").textContent = guessPow(zLog);
+                $("vZxVerdict").textContent = "判为「" + SCORE_TEXT[r.score] + "」";
+                $("vZxVerdict").style.color = cssv(SCORE_VAR[r.score], "#21a5e3");
+
+                var gap = t.log10guesses - zLog;
+                var note;
+                if (Math.abs(gap) < 2) {
+                    note = "两套算法这次基本同意：差 <b>" + Math.abs(gap).toFixed(1) +
+                        "</b> 个数量级。你的密码既没有明显套路，也不靠字符种类撑场面。";
+                } else if (gap > 0) {
+                    note = "教科书模型算出 <b>" + guessPow(t.log10guesses) + "</b> 次，zxcvbn 只给 <b>" +
+                        guessPow(zLog) + "</b> 次——中间差了 <b>10^" + gap.toFixed(1) +
+                        "</b>。差距全部来自结构：教科书模型把每个字符都当成独立随机，而攻击者一旦认出「" +
+                        struct + "」，搜索空间就塌了。";
+                } else {
+                    note = "这次反过来了：教科书模型算出 <b>" + guessPow(t.log10guesses) + "</b> 次，比 zxcvbn 的 <b>" +
+                        guessPow(zLog) + "</b> 次还低 <b>10^" + Math.abs(gap).toFixed(1) +
+                        "</b>。原因是 zxcvbn 的暴力段只按每字符 10 次估算，对高熵随机串是个偏保守的下界。";
+                }
+                $("vsNote").innerHTML = note;
+            }
+
+            /* ---------------- 长度实验 ---------------- */
+
+            var chart = (function () {
+                var W = 760, H = 340;
+                var PAD = { l: 58, r: 26, t: 22, b: 44 };
+                var Y_MAX = 24, X_MAX = 128;
+                var plotW = W - PAD.l - PAD.r;
+                var plotH = H - PAD.t - PAD.b;
+
+                var svg = $("chart");
+                var tip = $("tip");
+
+                var cache = new Map();
+                var lastData = null;
+                var lastEntry = null;
+                var currentPW = null;
+                var structKey = "w";
+                var token = 0;
+
+                var STRUCTS = [
+                    { id: "w", label: "单字符 w", mode: "repeat", unit: "w", pool: 26 },
+                    { id: "qw", label: "双字符 qw", mode: "repeat", unit: "qw", pool: 26 },
+                    { id: "abcd", label: "四字符 abcd", mode: "repeat", unit: "abcd", pool: 26 },
+                    { id: "kb", label: "键盘走位", mode: "repeat", unit: "qwerty", pool: 26 },
+                    { id: "lower", label: "随机小写", mode: "random", pool: 26, chars: "abcdefghijklmnopqrstuvwxyz" },
+                    {
+                        id: "all", label: "随机全字符", mode: "random", pool: 94,
+                        chars: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+-=[]{}"
+                    },
+                    { id: "cur", label: "当前密码", mode: "current" }
+                ];
+
+                var SAMPLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128];
+
+                function mulberry32(a) {
+                    return function () {
+                        a |= 0; a = a + 0x6D2B79F5 | 0;
+                        var t = Math.imul(a ^ a >>> 15, 1 | a);
+                        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+                        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+                    };
+                }
+
+                function buildRandom(chars, len, seed) {
+                    var rnd = mulberry32(seed * 7919 + len);
+                    var out = "";
+                    for (var i = 0; i < len; i++) out += chars[Math.floor(rnd() * chars.length)];
+                    return out;
+                }
+
+                function periodOf(s) {
+                    for (var p = 1; p <= s.length / 2; p++) {
+                        if (s.length % p !== 0) continue;
+                        if (s.slice(0, p).repeat(s.length / p) === s) return s.slice(0, p);
+                    }
+                    return s;
+                }
+
+                function allLengthsForUnit(u) {
+                    if (u.length === 1) return SAMPLES.slice();
+                    var out = [];
+                    for (var n = 1; n * u.length <= X_MAX; n++) out.push(n * u.length);
+                    if (out.length > 34) {
+                        var res = [];
+                        for (var k = 0; k < 34; k++) res.push(out[Math.floor(k * (out.length - 1) / 33)]);
+                        return res.filter(function (v, i) { return res.indexOf(v) === i; });
+                    }
+                    return out;
+                }
+
+                function build(entry) {
+                    if (entry.mode === "repeat") {
+                        return allLengthsForUnit(entry.unit).map(function (L) {
+                            return { L: L, pw: entry.unit.repeat(Math.ceil(L / entry.unit.length)).slice(0, L), pool: entry.pool };
+                        });
+                    }
+                    if (entry.mode === "random") {
+                        return SAMPLES.map(function (L) {
+                            return { L: L, pw: buildRandom(entry.chars, L, entry.pool), pool: entry.pool };
+                        });
+                    }
+                    var u = periodOf(currentPW);
+                    return allLengthsForUnit(u).map(function (L) {
+                        return {
+                            L: L,
+                            pw: u.repeat(Math.ceil(L / u.length)).slice(0, L),
+                            pool: textbook(currentPW).pool || 26
+                        };
+                    });
+                }
+
+                function compute(entry, cb) {
+                    var key = entry.id === "cur" ? "cur:" + currentPW : entry.id;
+                    if (cache.has(key)) { cb(cache.get(key)); return; }
+
+                    var tasks = build(entry);
+                    var out = [];
+                    var i = 0;
+                    var myToken = token;
+
+                    function step() {
+                        if (myToken !== token) return;
+                        var start = performance.now();
+                        while (i < tasks.length && performance.now() - start < 26) {
+                            var t = tasks[i];
+                            var r = zxcvbn(t.pw);
+                            out.push({
+                                L: t.L,
+                                actual: log10(r.guesses),
+                                naive: t.pool ? t.L * Math.log10(t.pool) : 0
+                            });
+                            i++;
+                        }
+                        $("chartStatus").innerHTML = '<span class="computing">计算中 ' + i + " / " + tasks.length + "</span>";
+
+                        if (i < tasks.length) {
+                            setTimeout(step, 0);
+                        } else {
+                            cache.set(key, out);
+                            cb(out);
+                        }
+                    }
+                    step();
+                }
+
+                function xs(L) { return PAD.l + (Math.min(L, X_MAX) / X_MAX) * plotW; }
+                function ys(v) { return PAD.t + plotH - (Math.min(v, Y_MAX) / Y_MAX) * plotH; }
+
+                function draw(data) {
+                    var c = {
+                        primary: cssv("--color-primary", "#21a5e3"),
+                        grid: cssv("--color-border", "#EDEDED"),
+                        axis: cssv("--color-text-disabled", "#A3A3A3"),
+                        label: cssv("--color-text-secondary", "#737373"),
+                        naive: cssv("--color-border-strong", "#D4D4D4"),
+                        danger: cssv("--color-danger", "#F21B28"),
+                        surface: cssv("--color-bg-white", "#fff")
+                    };
+
+                    var maxActual = 0;
+                    data.forEach(function (p) { if (p.actual > maxActual) maxActual = p.actual; });
+                    Y_MAX = Math.max(12, Math.ceil((maxActual * 1.08) / 4) * 4);
+
+                    var step = 4;
+                    while (Y_MAX / step > 6) step *= 2;
+
+                    var parts = [];
+
+                    for (var v = 0; v <= Y_MAX + 0.001; v += step) {
+                        var y = ys(v);
+                        parts.push('<line x1="' + PAD.l + '" y1="' + y.toFixed(1) + '" x2="' + (W - PAD.r) +
+                            '" y2="' + y.toFixed(1) + '" stroke="' + c.grid + '" stroke-width="1"/>');
+                        parts.push('<text x="' + (PAD.l - 9) + '" y="' + (y + 3.5).toFixed(1) +
+                            '" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="' +
+                            c.axis + '">10^' + v + "</text>");
+                    }
+                    for (var xv = 16; xv <= X_MAX; xv += 16) {
+                        var x = xs(xv);
+                        parts.push('<line x1="' + x.toFixed(1) + '" y1="' + PAD.t + '" x2="' + x.toFixed(1) +
+                            '" y2="' + (H - PAD.b) + '" stroke="' + c.grid + '" stroke-opacity=".55" stroke-width="1"/>');
+                        parts.push('<text x="' + x.toFixed(1) + '" y="' + (H - PAD.b + 17) +
+                            '" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="' +
+                            c.axis + '">' + xv + "</text>");
+                    }
+
+                    parts.push('<text x="' + (W - PAD.r) + '" y="' + (H - PAD.b + 34) +
+                        '" text-anchor="end" font-size="10.5" fill="' + c.label + '">长度</text>');
+                    parts.push('<text x="' + (PAD.l - 9) + '" y="' + (PAD.t - 8) +
+                        '" text-anchor="end" font-size="10" fill="' + c.axis + '">猜测次数</text>');
+
+                    var ry = ys(10);
+                    parts.push('<line x1="' + PAD.l + '" y1="' + ry.toFixed(1) + '" x2="' + (W - PAD.r) + '" y2="' + ry.toFixed(1) +
+                        '" stroke="' + c.danger + '" stroke-opacity=".45" stroke-width="1.3" stroke-dasharray="6 5"/>');
+                    parts.push('<text x="' + (W - PAD.r - 2) + '" y="' + (ry - 6) +
+                        '" text-anchor="end" font-size="9.5" fill="' + c.danger + '" fill-opacity=".72">离线快哈希 1 秒</text>');
+
+                    if (maxActual < Y_MAX * 0.45) {
+                        parts.push('<text x="' + xs(78).toFixed(1) + '" y="' + ys(Math.min(Y_MAX * 0.62, 8.6)).toFixed(1) +
+                            '" text-anchor="middle" font-size="10.5" fill="' + c.axis + '" fill-opacity=".75">这片空白 = 两套算法对同一长度的分歧</text>');
+                    }
+
+                    var naiveIn = data.filter(function (p) { return p.naive <= Y_MAX; });
+                    if (naiveIn.length > 1) {
+                        parts.push('<polyline fill="none" stroke="' + c.naive + '" stroke-width="1.8" stroke-dasharray="5 4" points="' +
+                            naiveIn.map(function (p) { return xs(p.L).toFixed(1) + "," + ys(p.naive).toFixed(1); }).join(" ") + '"/>');
+                    }
+                    var lastIn = naiveIn.length ? naiveIn[naiveIn.length - 1] : null;
+                    if (lastIn && data.length > naiveIn.length) {
+                        var ax = xs(lastIn.L), ay = ys(lastIn.naive);
+                        parts.push('<path d="M' + (ax - 4) + " " + (ay - 10) + " L" + ax + " " + (ay - 2) +
+                            " L" + (ax + 4) + " " + (ay - 10) + ' Z" fill="' + c.naive + '"/>');
+                        var last = data[data.length - 1];
+                        parts.push('<text x="' + (ax + 8) + '" y="' + (ay - 12) +
+                            '" font-size="9.5" fill="' + c.naive + '" font-family="ui-monospace,Menlo,monospace">出画布 → 10^' +
+                            Math.round(last.naive) + "</text>");
+                    }
+
+                    var path = data.map(function (p) { return xs(p.L).toFixed(1) + "," + ys(p.actual).toFixed(1); });
+                    parts.push('<defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">' +
+                        '<stop offset="0%" stop-color="' + c.primary + '" stop-opacity="0.16"/>' +
+                        '<stop offset="100%" stop-color="' + c.primary + '" stop-opacity="0"/></linearGradient></defs>');
+                    parts.push('<polygon fill="url(#gArea)" points="' + path.join(" ") + " " +
+                        xs(data[data.length - 1].L).toFixed(1) + "," + (H - PAD.b) + " " +
+                        xs(data[0].L).toFixed(1) + "," + (H - PAD.b) + '"/>');
+                    parts.push('<polyline fill="none" stroke="' + c.primary +
+                        '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="' + path.join(" ") + '"/>');
+
+                    data.forEach(function (p) {
+                        parts.push('<circle cx="' + xs(p.L).toFixed(1) + '" cy="' + ys(p.actual).toFixed(1) +
+                            '" r="2.4" fill="' + c.surface + '" stroke="' + c.primary + '" stroke-width="1.6"/>');
+                    });
+
+                    var lastP = data[data.length - 1];
+                    parts.push('<circle cx="' + xs(lastP.L).toFixed(1) + '" cy="' + ys(lastP.actual).toFixed(1) +
+                        '" r="4.5" fill="' + c.primary + '"/>');
+                    parts.push('<text x="' + (xs(lastP.L) - 6).toFixed(1) + '" y="' + (ys(lastP.actual) - 11).toFixed(1) +
+                        '" text-anchor="end" font-size="10.5" font-weight="700" fill="' + c.primary +
+                        '" font-family="ui-monospace,Menlo,monospace">10^' + lastP.actual.toFixed(1) + "</text>");
+
+                    parts.push('<line id="guide" x1="0" y1="' + PAD.t + '" x2="0" y2="' + (H - PAD.b) +
+                        '" stroke="' + c.primary + '" stroke-opacity=".5" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>');
+                    parts.push('<rect id="hit" x="' + PAD.l + '" y="' + PAD.t + '" width="' + plotW + '" height="' + plotH +
+                        '" fill="transparent" style="cursor:crosshair"/>');
+
+                    svg.innerHTML = parts.join("");
+                    bindHover(data);
+                }
+
+                function bindHover(data) {
+                    var hit = svg.querySelector("#hit");
+                    var guide = svg.querySelector("#guide");
+
+                    hit.addEventListener("mousemove", function (e) {
+                        var rect = svg.getBoundingClientRect();
+                        var scale = W / rect.width;
+                        var mx = (e.clientX - rect.left) * scale;
+                        var Ltarget = ((mx - PAD.l) / plotW) * X_MAX;
+
+                        var best = data[0], bd = Infinity;
+                        data.forEach(function (p) {
+                            var d = Math.abs(p.L - Ltarget);
+                            if (d < bd) { bd = d; best = p; }
+                        });
+
+                        var gx = xs(best.L);
+                        guide.setAttribute("x1", gx);
+                        guide.setAttribute("x2", gx);
+                        guide.setAttribute("opacity", "1");
+
+                        tip.innerHTML = "长度 <b>" + best.L + "</b>　zxcvbn <b>10^" + best.actual.toFixed(2) +
+                            "</b><br>教科书 <b>10^" + best.naive.toFixed(1) + "</b>　差 <b>" +
+                            (best.naive - best.actual).toFixed(1) + "</b> 个数量级";
+                        tip.style.opacity = "1";
+                        tip.style.left = (gx / scale) + "px";
+                        tip.style.top = (ys(best.actual) / scale - 10) + "px";
+                    });
+
+                    hit.addEventListener("mouseleave", function () {
+                        guide.setAttribute("opacity", "0");
+                        tip.style.opacity = "0";
+                    });
+                }
+
+                function note(data, entry) {
+                    if (data.length < 2) {
+                        $("chartNote").textContent = "当前密码太长，翻一倍就出了画布，这个实验画不出有意义的曲线。换短一点的密码，或者点上面的预设结构。";
+                        $("chartStatus").textContent = entry.label + " · 采样点不足";
+                        return;
+                    }
+                    var first = data[0], last = data[data.length - 1];
+                    var lr = last.L / first.L;
+                    var arLog = last.actual - first.actual;
+                    var nrLog = last.naive - first.naive;
+
+                    function times(v) {
+                        return v < 4 ? "×" + Math.round(Math.pow(10, v)) : "×10^" + Math.round(v);
+                    }
+
+                    var txt = "长度从 <b>" + first.L + "</b> 涨到 <b>" + last.L + "</b>（×" + Math.round(lr) + "）：" +
+                        "zxcvbn 的猜测次数从 <b>10^" + first.actual.toFixed(1) + "</b> 涨到 <b>10^" + last.actual.toFixed(1) +
+                        "</b>（" + times(arLog) + "），教科书模型则从 <b>10^" + first.naive.toFixed(1) + "</b> 涨到 <b>10^" +
+                        Math.round(last.naive) + "</b>（" + times(nrLog) + "）。";
+
+                    if (entry.mode === "repeat") {
+                        txt += " 重复结构下，猜测次数只随长度<b>线性</b>增长——长度翻倍，猜测次数也就翻倍；而教科书模型是指数级的。" +
+                            "图上蓝线看起来像条贴着地面的曲线，是因为纵轴取了对数刻度。这正是那串 64 个 w 被 zxcvbn 判成极弱的原因，也是长密码并不自动等于强密码的地方。";
+                    } else if (entry.mode === "random") {
+                        txt += " 随机串两边都在指数增长。但注意：把「随机小写」和「随机全字符」各点一次，两条线会重合——" +
+                            "因为 zxcvbn 的暴力段只看长度，<b>不看字符池</b>。";
+                    } else {
+                        txt += " 这条线是把当前密码当成一个单元反复重复得到的，衡量的是「结构不变、只是更长」时强度怎么走，而不是「换一个更长的密码」会怎样。";
+                    }
+
+                    $("chartNote").innerHTML = txt;
+                    $("chartStatus").textContent = entry.label + " · " + data.length + " 个采样点";
+                }
+
+                function render(entry) {
+                    token++;
+                    compute(entry, function (data) {
+                        lastData = data;
+                        lastEntry = entry;
+                        draw(data);
+                        note(data, entry);
+                    });
+                }
+
+                function buildChips() {
+                    var box = $("structChips");
+                    box.innerHTML = '<span class="presets__label">结构：</span>' + STRUCTS.map(function (s) {
+                        return '<button class="chip" type="button" data-struct="' + s.id + '"' +
+                            (s.id === structKey ? ' aria-pressed="true"' : "") + ">" + s.label + "</button>";
+                    }).join("");
+
+                    box.addEventListener("click", function (e) {
+                        var btn = e.target.closest("[data-struct]");
+                        if (!btn) return;
+                        var id = btn.dataset.struct;
+                        var entry = STRUCTS.filter(function (s) { return s.id === id; })[0];
+                        if (entry.mode === "current" && !currentPW) { input.focus(); return; }
+                        structKey = id;
+                        Array.prototype.forEach.call(box.querySelectorAll("[data-struct]"), function (c) {
+                            c.setAttribute("aria-pressed", c === btn ? "true" : "false");
+                        });
+                        render(entry);
+                    });
+                }
+
+                function setCurrent(pw) {
+                    currentPW = pw;
+                    var chipCur = $("structChips").querySelector('[data-struct="cur"]');
+                    if (chipCur) chipCur.disabled = !pw;
+                    if (structKey === "cur") {
+                        if (!pw) return;
+                        render(STRUCTS.filter(function (s) { return s.id === "cur"; })[0]);
+                    }
+                }
+
+                function redraw() {
+                    if (!lastData) return;
+                    draw(lastData);
+                    if (lastEntry) note(lastData, lastEntry);
+                }
+
+                function init() {
+                    buildChips();
+                    render(STRUCTS[0]);
+                }
+
+                return { init: init, setCurrent: setCurrent, redraw: redraw };
+            })();
+
+            /* ---------------- 预设案例 ---------------- */
+
+            var PRESETS = [
+                { label: "w × 64", pw: "w".repeat(64), hint: "研究文章里的那串" },
+                { label: "qw × 16", pw: "qw".repeat(16) },
+                { label: "100 个 w", pw: "w".repeat(100) },
+                { label: "123456", pw: "123456", hint: "银行密码的典型样本" },
+                { label: "qwertyuiop", pw: "qwertyuiop" },
+                { label: "password123", pw: "password123" },
+                { label: "19900101", pw: "19900101" },
+                { label: "Tr0ub4dour&3", pw: "Tr0ub4dour&3" },
+                { label: "correct horse…", pw: "correcthorsebatterystaple" },
+                { label: "随机 20 位", pw: "Kx7#pQm2$vLz9!RtW4nB" }
+            ];
+
+            function buildPresets() {
+                var box = $("presets");
+                PRESETS.forEach(function (p) {
+                    var b = document.createElement("button");
+                    b.type = "button";
+                    b.className = "chip";
+                    b.textContent = p.label;
+                    if (p.hint) b.title = p.hint;
+                    b.addEventListener("click", function () {
+                        input.value = p.pw;
+                        input.type = "text";
+                        $("toggle").textContent = "隐藏";
+                        analyze(p.pw);
+                    });
+                    box.appendChild(b);
+                });
+            }
+
+            /* ---------------- 主题 ---------------- */
+
+            function applyThemeLabel() {
+                var dark = root.getAttribute("data-theme") === "dark";
+                var btn = $("themeBtn");
+                var label = dark ? "切换到浅色模式" : "切换到深色模式";
+                btn.setAttribute("aria-label", label);
+                btn.setAttribute("title", label);
+                btn.setAttribute("aria-pressed", dark ? "true" : "false");
+                var meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) meta.setAttribute("content", dark ? "#12161F" : "#21a5e3");
+            }
+
+            function setTheme(theme, persist) {
+                root.classList.add("theming");
+                root.setAttribute("data-theme", theme);
+                if (persist !== false) {
+                    try { localStorage.setItem("pw-theme", theme); } catch (e) { }
+                }
+                applyThemeLabel();
+                chart.redraw();
+                updateLegend();
+                // 下一帧再放开过渡，避免卡在旧值；rAF 被挂起时用定时器兜底
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () { root.classList.remove("theming"); });
+                });
+                setTimeout(function () { root.classList.remove("theming"); }, 160);
+            }
+
+            function updateLegend() {
+                $("lgActual").style.background = cssv("--color-primary", "#21a5e3");
+                $("lgNaive").style.background = cssv("--color-border-strong", "#D4D4D4");
+                $("lgRef").style.background = cssv("--color-danger", "#F21B28");
+            }
+
+            function prefersReducedMotion() {
+                return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+            }
+
+            $("themeBtn").addEventListener("click", function () {
+                var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+
+                // 尊重系统"减少动效"，直接切
+                if (prefersReducedMotion()) {
+                    setTheme(next);
+                    return;
+                }
+
+                // 主力方案：新主题从模糊中浮出
+                if (typeof document.startViewTransition === "function") {
+                    try {
+                        var vt = document.startViewTransition(function () { setTheme(next); });
+                        if (vt && vt.finished && vt.finished.catch) vt.finished.catch(function () { });
+                        return;
+                    } catch (e) { /* 快照失败，落到兜底 */ }
+                }
+
+                // 兜底方案：旧底色铺满 → 淡出，露出新主题
+                var overlay = document.createElement("div");
+                overlay.className = "theme-dissolve";
+                overlay.style.background = getComputedStyle(document.body).backgroundColor;
+                document.body.appendChild(overlay);
+
+                void overlay.offsetWidth;   // 强制回流，确保起始态生效
+
+                setTheme(next);             // 有遮罩挡着，瞬切看不见
+
+                requestAnimationFrame(function () {
+                    overlay.style.opacity = "0";
+                });
+
+                setTimeout(function () {
+                    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+                }, 550);
+            });
+
+            /* 用户没手动选过时，跟随系统偏好变化 */
+            if (window.matchMedia) {
+                var mqDark = matchMedia("(prefers-color-scheme: dark)");
+                if (mqDark.addEventListener) {
+                    mqDark.addEventListener("change", function (e) {
+                        var saved = null;
+                        try { saved = localStorage.getItem("pw-theme"); } catch (err) { }
+                        if (saved) return;
+                        setTheme(e.matches ? "dark" : "light", false);
+                    });
+                }
+            }
+
+            /* ---------------- 事件 ---------------- */
+
+            input.addEventListener("input", function () {
+                var v = input.value;
+                syncLen();
+                clearTimeout(timer);
+                timer = setTimeout(function () { analyze(v); }, 170);
+            });
+
+            $("toggle").addEventListener("click", function () {
+                var show = input.type === "password";
+                input.type = show ? "text" : "password";
+                $("toggle").textContent = show ? "隐藏" : "显示";
+            });
+
+            $("clear").addEventListener("click", function () {
+                input.value = "";
+                input.type = "password";
+                $("toggle").textContent = "显示";
+                analyze("");
+                input.focus();
+            });
+
+            $("policyChips").addEventListener("click", function (e) {
+                var btn = e.target.closest("[data-policy]");
+                if (!btn) return;
+                policyState.id = btn.dataset.policy;
+                Array.prototype.forEach.call($("policyChips").querySelectorAll("[data-policy]"), function (c) {
+                    c.setAttribute("aria-pressed", c === btn ? "true" : "false");
+                });
+                renderPolicy();
+            });
+
+            /* ---------------- 入场揭示 ---------------- */
+
+            function initReveal() {
+                var items = document.querySelectorAll(".reveal");
+                if (!("IntersectionObserver" in window)) {
+                    Array.prototype.forEach.call(items, function (el) { el.classList.add("is-visible", "is-settled"); });
+                    return;
+                }
+                var io = new IntersectionObserver(function (entries) {
+                    entries.forEach(function (en) {
+                        if (en.isIntersecting) {
+                            en.target.classList.add("is-visible");
+                            io.unobserve(en.target);
+                            setTimeout(function () { en.target.classList.add("is-settled"); }, 700);
+                        }
+                    });
+                }, { threshold: 0.06 });
+                Array.prototype.forEach.call(items, function (el) { io.observe(el); });
+            }
+
+            /* ---------------- 启动 ---------------- */
+
+            if (typeof zxcvbn !== "function") {
+                $("emptyState").textContent = "zxcvbn 没加载成功，检查一下 vendor/zxcvbn.js。";
+                return;
+            }
+
+            buildPresets();
+            renderPolicyChips();
+            chart.init();
+            analyze("");
+            initReveal();
+            applyThemeLabel();
+            updateLegend();
+
+            $("runTime").textContent = new Date().toISOString().slice(0, 10);
+
+            input.focus();
+        })();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "inkwell-editor",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "本地 llama.cpp 驱动的 Markdown 编辑器（构建用，产物是 ../index.html）",
+  "devDependencies": {
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-markdown": "^6.3.0",
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/search": "^6.5.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@lezer/highlight": "^1.2.0",
+    "esbuild": "^0.25.0"
+  }
+}

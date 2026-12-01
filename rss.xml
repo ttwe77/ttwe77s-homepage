@@ -21,10 +21,25 @@
       <width>144</width>
       <height>144</height>
     </image>
-    <pubDate>Sun, 29 Nov 2026 23:39:26 +0800</pubDate>
-    <lastBuildDate>Sun, 29 Nov 2026 23:39:26 +0800</lastBuildDate>
+    <pubDate>Wed, 02 Dec 2026 00:20:11 +0800</pubDate>
+    <lastBuildDate>Wed, 02 Dec 2026 00:20:11 +0800</lastBuildDate>
     <generator>genrss.py</generator>
     <atom:link href="https://www.ttwe77.cn/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>我用 64 个w作为密码，结果被打脸了</title>
+      <link>https://www.ttwe77.cn/blog/passwd-strength.html</link>
+      <guid isPermaLink="true">https://www.ttwe77.cn/blog/passwd-strength.html</guid>
+      <pubDate>Wed, 02 Dec 2026 00:20:11 +0800</pubDate>
+      <atom:updated>2026-12-02T00:20:11+08:00</atom:updated>
+      <category domain="urn:ttwe77:category">安全</category>
+      <category domain="urn:ttwe77:tag">密码安全</category>
+      <category domain="urn:ttwe77:tag">zxcvbn</category>
+      <category domain="urn:ttwe77:tag">hashcat</category>
+      <category domain="urn:ttwe77:tag">GPU算力</category>
+      <category domain="urn:ttwe77:tag">离线破解</category>
+      <description>把 ComfyUI 映射到公网时随手试了个密码强度检测器，输进 64 个 w 竟被评为高强度。于是翻查各家工具、研究 Dropbox 的 zxcvbn，再用 RTX 5070 跑 hashcat 实测离线哈希速度，结果比页面假设还高一个数量级。</description>
+      <dc:creator>ttwe77</dc:creator>
+    </item>
     <item>
       <title>说好的 Comfortable 呢——从0开始部署ComfyUI</title>
       <link>https://www.ttwe77.cn/blog/ComfyUI.html</link>

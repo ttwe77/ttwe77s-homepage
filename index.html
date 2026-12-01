@@ -167,6 +167,13 @@
       --page-ease: cubic-bezier(.65, .05, .36, 1);
       --page-duration: 780ms;
       --btn-skew: -10deg;
+
+      /* 滚动条：主色降透明当滑块，深色下换一套青蓝 */
+      --scrollbar-size: 10px;
+      --scrollbar-track: transparent;
+      --scrollbar-thumb: rgba(18, 138, 250, .3);
+      --scrollbar-thumb-hover: rgba(18, 138, 250, .52);
+      --scrollbar-thumb-active: rgba(18, 138, 250, .72);
     }
 
     /* ============ 基础 ============ */
@@ -350,6 +357,48 @@
 
     .page::-webkit-scrollbar {
       display: none
+    }
+
+    /* ============ 滚动条（内容区，非分页区域） ============ */
+    /* .page 靠翻页导航，滚动条已隐藏；内嵌的代码块 / 横向滚动条继续用这套令牌 */
+
+    /* Firefox：标准属性。
+       注意 @supports 圈住 —— Chrome 121+ 一旦认领 scrollbar-color/width，
+       就会把下面整套 ::-webkit-scrollbar 定制丢掉，hover 变档也就没了。 */
+    @supports (-moz-appearance: none) {
+      html {
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: var(--scrollbar-size);
+      height: var(--scrollbar-size);
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background-color: var(--scrollbar-thumb);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      /* 用边框做内缩，比 padding 稳 */
+      background-clip: padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--scrollbar-thumb-hover);
+    }
+
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--scrollbar-thumb-active);
+    }
+
+    ::-webkit-scrollbar-corner {
+      background: transparent;
     }
 
     .page__inner {
@@ -2645,6 +2694,22 @@
       cursor: auto;
     }
 
+    /* 5) 触屏设备：自定义光标完全无效 → 与 hover 一起降级，别留指针 */
+    @media (hover: none) {
+
+      html,
+      body,
+      a,
+      button,
+      .btn,
+      .icon-btn,
+      .pager-nav__dot,
+      .hover-hint,
+      [role="button"] {
+        cursor: auto;
+      }
+    }
+
     /* —— View Transitions：模糊溶解 —— */
     ::view-transition-old(root) {
       animation: none;
@@ -3015,6 +3080,11 @@
 
       --shadow-card: 0 2px 8px rgba(0, 0, 0, .38);
       --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, .5);
+
+      /* 深色下滑块换档（透明度略降，避免在暗底上发光） */
+      --scrollbar-thumb: rgba(79, 184, 240, .38);
+      --scrollbar-thumb-hover: rgba(79, 184, 240, .6);
+      --scrollbar-thumb-active: rgba(79, 184, 240, .8);
     }
 
     :root[data-theme="dark"] body::before {
