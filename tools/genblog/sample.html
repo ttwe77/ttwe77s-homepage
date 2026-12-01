@@ -2180,6 +2180,20 @@
             transition: transform .25s ease, box-shadow .25s ease;
         }
 
+        /* ============ 正文里的 SVG 图表 ============ */
+        /* 文章里手写的图表常带固定 width/height（如 900×420），不压住就会横向
+           顶出卡片，窄屏更惨。这里只限制最大宽度，让浏览器按 viewBox 比例算高度；
+           千万别改成固定高度或 width:100%，前者会压扁，后者会把小图放大到模糊。
+           图标类 svg 都是 .callout / a / button 里的，尺寸远小于容器，不受影响。 */
+        .article-body>svg,
+        .article-body p>svg {
+            display: block;
+            width: auto;
+            max-width: 100%;
+            height: auto;
+            margin: 22px auto;
+        }
+
         /* 图片作为链接时：去掉下划线、hover 时轻微上浮 */
         .article-body a.img-link {
             display: block;

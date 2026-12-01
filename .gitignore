@@ -15,6 +15,24 @@ status/data/device-01.json.lock
 客户端/appicon.res
 
 # ============================================
+# aidoc 文档同步服务端：Token / 数据 / 二进制
+# ============================================
+pages/aidoc/服务端/.doc_token
+pages/aidoc/服务端/data/
+pages/aidoc/服务端/*.exe
+pages/aidoc/服务端/*.log
+pages/aidoc/src/node_modules/
+pages/aidoc/src/.cm.bundle.js
+
+# tools/app/aidoc：同上（index.html 是成品，保留提交）
+tools/app/aidoc/src/node_modules/
+tools/app/aidoc/src/.cm.bundle.js
+tools/app/aidoc/服务端/.doc_token
+tools/app/aidoc/服务端/data/
+tools/app/aidoc/服务端/*.exe
+tools/app/aidoc/服务端/*.log
+
+# ============================================
 # 工具生成的临时产物
 # ============================================
 tools/genblog/parts/*
@@ -24,6 +42,7 @@ tools/rss/rss.xml
 tools/app/ds-chat/*
 tools/app/ds-chat-project/*
 .screenshots/
+.tmp/
 
 # ============================================
 # 字体子集缓存 & 备份

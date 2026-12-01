@@ -45,6 +45,7 @@
 | **静态站点** | 仓库根目录 | `index.html` 为主页（含首页、文章列表两屏），`ttwe77.html` 为「关于我」页，`links.html` 为链接页；纯静态，无构建步骤。 |
 | **状态服务端** | `服务端/` | 提供 `GET/POST /api/status` 接口，把状态原子写入 JSON 文件，供 Nginx 静态托管。当前使用 C++ (cpp-httplib) 实现；同目录另有一份已淘汰的 Python (Flask) 实现，仅供历史参考。 |
 | **状态客户端** | `客户端/` | Windows 托盘程序，探测前台程序与键鼠空闲状态，定时向服务端推送。 |
+| **文档同步服务端** | `pages/aidoc/服务端/` | `pages/aidoc/` 这个单文件 Markdown 编辑器的**可选**云端存储后端：C++ (cpp-httplib)，单 Token 鉴权，文档存一个 JSON 文件，带版本号与冲突检测。不跑也不影响编辑器。 |
 | **生成工具链** | `tools/`、`skills/` | Markdown → 页面、字体子集、RSS、链接页的生成器与一键发布 Skill；只在开发机上运行，不参与站点运行时。 |
 
 站点通过 `status/index.html` 每 10 秒轮询 `/status/data/device-01.json`，实时展示我的在线状态。
@@ -157,6 +158,15 @@ ttwe77s-homepage/
 │       ├── httplib.h          # 头文件依赖
 │       ├── json.hpp           # 头文件依赖
 │       └── *-LICENSE.txt      # 引用库许可证
+│
+├── pages/                     # 站点下的独立页面 / 应用
+│   ├── aidoc/                 # Inkwell：本地模型驱动的单文件 Markdown 编辑器
+│   │   ├── index.html         # 构建产物（src/ 打包内联而成，勿手改）
+│   │   ├── README.md          # 编辑器说明（含云同步后端）
+│   │   ├── src/               # 源码：app.js / shell.html / cmentry.js / build.py
+│   │   └── 服务端/             # 可选：文档同步后端（doc_server.cpp + libs + test_api.py）
+│   ├── passwd/
+│   └── xys/
 │
 └── 客户端/                    # Windows 个人状态记录器（托盘）
     ├── client.cpp             # 源码（WinHTTP + Win32 托盘）
@@ -509,6 +519,7 @@ Markdown（tools/genblog/docs/，带 YAML front matter）
 | 个人状态记录器 `PersonalStatusRecorder.exe` | 见 [快速开始 · 3](#3-运行状态客户端)：`windres` 编译图标资源，再用 `g++` 编译 `client.cpp` |
 | 状态服务端（HTTP） | `cd 服务端 && g++ -std=c++17 -O2 -pthread -o status_server status_server.cpp -I .` |
 | 状态服务端（HTTPS） | `cd 服务端 && g++ -std=c++17 -O2 -pthread -DCPPHTTPLIB_OPENSSL_SUPPORT -o status_server status_server.cpp -I . -lssl -lcrypto` |
+| 文档同步服务端 `doc_server` | `cd pages/aidoc/服务端 && g++ -std=c++17 -O2 -pthread -static -static-libgcc -static-libstdc++ -o doc_server.exe doc_server.cpp -I . -lws2_32 -lbcrypt`（详见 [aidoc 云同步后端](pages/aidoc/README.md#云同步后端可选)） |
 | 博客页面 / 清单 / 字体 / RSS | 见 [发布 Skill](#发布-skill)，由 `scripts/publish_blog.py` 串起 |
 | 静态站点 | 无需构建，直接托管即可 |
 
@@ -525,6 +536,7 @@ Markdown（tools/genblog/docs/，带 YAML front matter）
 3. 启动状态服务端，并开放 `/api/status`（可用反向代理或独立端口）。
 4. 确保服务端的 `status_file`（`status_server.ini` 的 `[storage]`）与 Nginx 静态路径**指向同一个文件**，即 `root/status/data/device-01.json`。
 5. 确认 `status/data/` 目录对服务端可写，且 `.api_token` / `status_server.ini` 等敏感文件不在 Nginx 可访问路径下。
+6. （可选）要启用 `pages/aidoc/` 的多设备云同步，再启动 `pages/aidoc/服务端/doc_server`（默认 `127.0.0.1:5010`），并在 443 的 server 块里加一段 `location ^~ /aidoc-api/` 反代到它——配置见 [aidoc README](pages/aidoc/README.md#挂到-nginx-后面)。它的 `.doc_token` 与 `data/` 同样不能落在 Nginx 可访问路径下。
 
 > 需自行准备 Nginx 发行版。
 
