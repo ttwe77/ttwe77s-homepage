@@ -532,7 +532,18 @@ Markdown（tools/genblog/docs/，带 YAML front matter）
 站点 + 状态 JSON 建议由 Nginx 统一托管：
 
 1. 配置好你的 Nginx 服务器。
-2. 将静态产物上传到 Nginx 的 `root` 目录：`index.html`、`ttwe77.html`、`links.html`、`rss.xml`、`blog/`（含生成的页面与 `fonts/`）、`status/`、`src/`、`libs/`、`errorpage/`。源码与开发配置（`服务端/`、`客户端/`、`tools/`、`skills/`、`.git/` 等）无需上传。
+2. 将静态产物上传到 Nginx 的 `root` 目录：`index.html`、`ttwe77.html`、`links.html`、`rss.xml`、`rss.css`、`blog/`（含生成的页面与 `fonts/`）、`status/`、`src/`、`libs/`、`errorpage/`。源码与开发配置（`服务端/`、`客户端/`、`tools/`、`skills/`、`.git/` 等）无需上传。
+   - `rss.css` 供浏览器直接打开 `rss.xml` 时套用样式，必须和 `rss.xml` 放在同一目录（`xml-stylesheet` 用的是相对路径）。
+   - **`rss.xml` 必须以 `text/xml` 或 `application/xml` 返回**，不能用 `application/rss+xml` / `application/atom+xml`——Chrome / Edge 会把后两者当纯文本/原始树渲染，直接忽略 `<?xml-stylesheet type="text/css"?>`（CSS 请求都不会发）。Nginx 里加一段：
+
+     ```nginx
+     location = /rss.xml {
+         types { }                 # 清空该 location 的扩展名 MIME 映射
+         default_type text/xml;
+         charset utf-8;
+     }
+     ```
+   - 站点挂了 CDN（ESA / Cloudflare 等）时，改完 MIME 必须**手动刷新 `https://www.ttwe77.cn/rss.xml` 的缓存**，否则 CDN 会继续吐旧的 `application/rss+xml` 响应头（`curl -sI` 不带参数能复现）；浏览器侧还有 `max-age=86400` 的旧副本，验证时用 `Ctrl+F5` 或加个 `?v=1`。
 3. 启动状态服务端，并开放 `/api/status`（可用反向代理或独立端口）。
 4. 确保服务端的 `status_file`（`status_server.ini` 的 `[storage]`）与 Nginx 静态路径**指向同一个文件**，即 `root/status/data/device-01.json`。
 5. 确认 `status/data/` 目录对服务端可写，且 `.api_token` / `status_server.ini` 等敏感文件不在 Nginx 可访问路径下。
