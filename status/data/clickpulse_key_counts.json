@@ -1,0 +1,655 @@
+{
+  "source": {
+    "database": "C:\\Users\\ttwe77\\AppData\\Local\\ClickPulse\\events.sqlite3",
+    "exported_at": "2026-12-04T00:38:19",
+    "key_name_note": "键名按 ClickPulse 统一物理键码映射（Windows 扫描码已规范化），仅供参考；原始 code 为准"
+  },
+  "by_device": {
+    "mouse": 49083,
+    "keyboard": 56078
+  },
+  "totals": [
+    {
+      "device": "mouse",
+      "code": 1,
+      "key": "left",
+      "total": 45204
+    },
+    {
+      "device": "keyboard",
+      "code": 49,
+      "key": "Space",
+      "total": 4952
+    },
+    {
+      "device": "keyboard",
+      "code": 13,
+      "key": "W",
+      "total": 4027
+    },
+    {
+      "device": "keyboard",
+      "code": 51,
+      "key": "Backspace",
+      "total": 2964
+    },
+    {
+      "device": "keyboard",
+      "code": 3,
+      "key": "F",
+      "total": 2887
+    },
+    {
+      "device": "keyboard",
+      "code": 0,
+      "key": "A",
+      "total": 2846
+    },
+    {
+      "device": "keyboard",
+      "code": 2,
+      "key": "D",
+      "total": 2560
+    },
+    {
+      "device": "mouse",
+      "code": 2,
+      "key": "right",
+      "total": 2453
+    },
+    {
+      "device": "keyboard",
+      "code": 58,
+      "key": "Left Alt",
+      "total": 2249
+    },
+    {
+      "device": "keyboard",
+      "code": 14,
+      "key": "E",
+      "total": 2145
+    },
+    {
+      "device": "keyboard",
+      "code": 59,
+      "key": "Left Ctrl",
+      "total": 2080
+    },
+    {
+      "device": "keyboard",
+      "code": 34,
+      "key": "I",
+      "total": 1596
+    },
+    {
+      "device": "keyboard",
+      "code": 1,
+      "key": "S",
+      "total": 1584
+    },
+    {
+      "device": "keyboard",
+      "code": 9,
+      "key": "V",
+      "total": 1405
+    },
+    {
+      "device": "keyboard",
+      "code": 8,
+      "key": "C",
+      "total": 1275
+    },
+    {
+      "device": "keyboard",
+      "code": 124,
+      "key": "Right",
+      "total": 1243
+    },
+    {
+      "device": "keyboard",
+      "code": 53,
+      "key": "Esc",
+      "total": 1202
+    },
+    {
+      "device": "keyboard",
+      "code": 32,
+      "key": "U",
+      "total": 1186
+    },
+    {
+      "device": "keyboard",
+      "code": 56,
+      "key": "Left Shift",
+      "total": 1093
+    },
+    {
+      "device": "keyboard",
+      "code": 36,
+      "key": "Enter",
+      "total": 1023
+    },
+    {
+      "device": "keyboard",
+      "code": 46,
+      "key": "M",
+      "total": 1004
+    },
+    {
+      "device": "keyboard",
+      "code": 55,
+      "key": "Left Win",
+      "total": 944
+    },
+    {
+      "device": "keyboard",
+      "code": 15,
+      "key": "R",
+      "total": 893
+    },
+    {
+      "device": "keyboard",
+      "code": 123,
+      "key": "Left",
+      "total": 866
+    },
+    {
+      "device": "keyboard",
+      "code": 38,
+      "key": "J",
+      "total": 834
+    },
+    {
+      "device": "keyboard",
+      "code": 16,
+      "key": "Y",
+      "total": 816
+    },
+    {
+      "device": "mouse",
+      "code": 3,
+      "key": "middle",
+      "total": 816
+    },
+    {
+      "device": "keyboard",
+      "code": 17,
+      "key": "T",
+      "total": 719
+    },
+    {
+      "device": "keyboard",
+      "code": 7,
+      "key": "X",
+      "total": 706
+    },
+    {
+      "device": "keyboard",
+      "code": 37,
+      "key": "L",
+      "total": 699
+    },
+    {
+      "device": "keyboard",
+      "code": 4,
+      "key": "H",
+      "total": 641
+    },
+    {
+      "device": "keyboard",
+      "code": 31,
+      "key": "O",
+      "total": 609
+    },
+    {
+      "device": "keyboard",
+      "code": 40,
+      "key": "K",
+      "total": 593
+    },
+    {
+      "device": "mouse",
+      "code": 5,
+      "key": "x2",
+      "total": 584
+    },
+    {
+      "device": "keyboard",
+      "code": 45,
+      "key": "N",
+      "total": 566
+    },
+    {
+      "device": "keyboard",
+      "code": 11,
+      "key": "B",
+      "total": 514
+    },
+    {
+      "device": "keyboard",
+      "code": 12,
+      "key": "Q",
+      "total": 467
+    },
+    {
+      "device": "keyboard",
+      "code": 5,
+      "key": "G",
+      "total": 452
+    },
+    {
+      "device": "keyboard",
+      "code": 35,
+      "key": "P",
+      "total": 406
+    },
+    {
+      "device": "keyboard",
+      "code": 6,
+      "key": "Z",
+      "total": 391
+    },
+    {
+      "device": "keyboard",
+      "code": 19,
+      "key": "2",
+      "total": 376
+    },
+    {
+      "device": "keyboard",
+      "code": 43,
+      "key": ",",
+      "total": 350
+    },
+    {
+      "device": "keyboard",
+      "code": 20,
+      "key": "3",
+      "total": 345
+    },
+    {
+      "device": "keyboard",
+      "code": 47,
+      "key": ".",
+      "total": 345
+    },
+    {
+      "device": "keyboard",
+      "code": 76,
+      "key": "NumPad Enter",
+      "total": 327
+    },
+    {
+      "device": "keyboard",
+      "code": 18,
+      "key": "1",
+      "total": 220
+    },
+    {
+      "device": "keyboard",
+      "code": 83,
+      "key": "NumPad 1",
+      "total": 216
+    },
+    {
+      "device": "keyboard",
+      "code": 126,
+      "key": "Up",
+      "total": 187
+    },
+    {
+      "device": "keyboard",
+      "code": 82,
+      "key": "NumPad 0",
+      "total": 184
+    },
+    {
+      "device": "keyboard",
+      "code": 21,
+      "key": "4",
+      "total": 168
+    },
+    {
+      "device": "keyboard",
+      "code": 98478,
+      "key": "Volume Down",
+      "total": 152
+    },
+    {
+      "device": "keyboard",
+      "code": 98479,
+      "key": "Volume Up",
+      "total": 152
+    },
+    {
+      "device": "keyboard",
+      "code": 48,
+      "key": "Tab",
+      "total": 148
+    },
+    {
+      "device": "keyboard",
+      "code": 60,
+      "key": "Right Shift",
+      "total": 144
+    },
+    {
+      "device": "keyboard",
+      "code": 84,
+      "key": "NumPad 2",
+      "total": 144
+    },
+    {
+      "device": "keyboard",
+      "code": 117,
+      "key": "Delete",
+      "total": 136
+    },
+    {
+      "device": "keyboard",
+      "code": 125,
+      "key": "Down",
+      "total": 112
+    },
+    {
+      "device": "keyboard",
+      "code": 120,
+      "key": "F2",
+      "total": 98
+    },
+    {
+      "device": "keyboard",
+      "code": 39,
+      "key": "'",
+      "total": 96
+    },
+    {
+      "device": "keyboard",
+      "code": 96,
+      "key": "F5",
+      "total": 96
+    },
+    {
+      "device": "keyboard",
+      "code": 42,
+      "key": "\\",
+      "total": 95
+    },
+    {
+      "device": "keyboard",
+      "code": 26,
+      "key": "7",
+      "total": 85
+    },
+    {
+      "device": "keyboard",
+      "code": 25,
+      "key": "9",
+      "total": 81
+    },
+    {
+      "device": "keyboard",
+      "code": 44,
+      "key": "/",
+      "total": 81
+    },
+    {
+      "device": "keyboard",
+      "code": 87,
+      "key": "NumPad 5",
+      "total": 81
+    },
+    {
+      "device": "keyboard",
+      "code": 29,
+      "key": "0",
+      "total": 79
+    },
+    {
+      "device": "keyboard",
+      "code": 41,
+      "key": ";",
+      "total": 74
+    },
+    {
+      "device": "keyboard",
+      "code": 50,
+      "key": "`",
+      "total": 74
+    },
+    {
+      "device": "keyboard",
+      "code": 65,
+      "key": "NumPad .",
+      "total": 74
+    },
+    {
+      "device": "keyboard",
+      "code": 85,
+      "key": "NumPad 3",
+      "total": 73
+    },
+    {
+      "device": "keyboard",
+      "code": 119,
+      "key": "End",
+      "total": 71
+    },
+    {
+      "device": "keyboard",
+      "code": 88,
+      "key": "NumPad 6",
+      "total": 64
+    },
+    {
+      "device": "keyboard",
+      "code": 89,
+      "key": "NumPad 7",
+      "total": 64
+    },
+    {
+      "device": "keyboard",
+      "code": 27,
+      "key": "-",
+      "total": 61
+    },
+    {
+      "device": "keyboard",
+      "code": 86,
+      "key": "NumPad 4",
+      "total": 61
+    },
+    {
+      "device": "keyboard",
+      "code": 61,
+      "key": "Right Alt",
+      "total": 59
+    },
+    {
+      "device": "keyboard",
+      "code": 92,
+      "key": "NumPad 9",
+      "total": 49
+    },
+    {
+      "device": "keyboard",
+      "code": 91,
+      "key": "NumPad 8",
+      "total": 46
+    },
+    {
+      "device": "keyboard",
+      "code": 62,
+      "key": "Right Ctrl",
+      "total": 31
+    },
+    {
+      "device": "mouse",
+      "code": 4,
+      "key": "x1",
+      "total": 26
+    },
+    {
+      "device": "keyboard",
+      "code": 67,
+      "key": "NumPad *",
+      "total": 23
+    },
+    {
+      "device": "keyboard",
+      "code": 103,
+      "key": "F11",
+      "total": 23
+    },
+    {
+      "device": "keyboard",
+      "code": 24,
+      "key": "=",
+      "total": 21
+    },
+    {
+      "device": "keyboard",
+      "code": 28,
+      "key": "8",
+      "total": 21
+    },
+    {
+      "device": "keyboard",
+      "code": 99,
+      "key": "F3",
+      "total": 21
+    },
+    {
+      "device": "keyboard",
+      "code": 114,
+      "key": "Insert",
+      "total": 21
+    },
+    {
+      "device": "keyboard",
+      "code": 115,
+      "key": "Home",
+      "total": 21
+    },
+    {
+      "device": "keyboard",
+      "code": 98321,
+      "key": "code_98321",
+      "total": 20
+    },
+    {
+      "device": "keyboard",
+      "code": 23,
+      "key": "5",
+      "total": 19
+    },
+    {
+      "device": "keyboard",
+      "code": 122,
+      "key": "F1",
+      "total": 19
+    },
+    {
+      "device": "keyboard",
+      "code": 98390,
+      "key": "code_98390",
+      "total": 17
+    },
+    {
+      "device": "keyboard",
+      "code": 33,
+      "key": "[",
+      "total": 16
+    },
+    {
+      "device": "keyboard",
+      "code": 69,
+      "key": "NumPad +",
+      "total": 14
+    },
+    {
+      "device": "keyboard",
+      "code": 22,
+      "key": "6",
+      "total": 13
+    },
+    {
+      "device": "keyboard",
+      "code": 118,
+      "key": "F4",
+      "total": 12
+    },
+    {
+      "device": "keyboard",
+      "code": 78,
+      "key": "NumPad -",
+      "total": 11
+    },
+    {
+      "device": "keyboard",
+      "code": 121,
+      "key": "Page Down",
+      "total": 9
+    },
+    {
+      "device": "keyboard",
+      "code": 111,
+      "key": "F12",
+      "total": 8
+    },
+    {
+      "device": "keyboard",
+      "code": 30,
+      "key": "]",
+      "total": 6
+    },
+    {
+      "device": "keyboard",
+      "code": 75,
+      "key": "NumPad /",
+      "total": 6
+    },
+    {
+      "device": "keyboard",
+      "code": 116,
+      "key": "Page Up",
+      "total": 6
+    },
+    {
+      "device": "keyboard",
+      "code": 63,
+      "key": "Menu",
+      "total": 4
+    },
+    {
+      "device": "keyboard",
+      "code": 98477,
+      "key": "Mute",
+      "total": 4
+    },
+    {
+      "device": "keyboard",
+      "code": 98374,
+      "key": "code_98374",
+      "total": 3
+    },
+    {
+      "device": "keyboard",
+      "code": 98304,
+      "key": "code_98304",
+      "total": 2
+    },
+    {
+      "device": "keyboard",
+      "code": 65627,
+      "key": "Left Win",
+      "total": 1
+    },
+    {
+      "device": "keyboard",
+      "code": 65847,
+      "key": "PrintScreen",
+      "total": 1
+    }
+  ]
+}
