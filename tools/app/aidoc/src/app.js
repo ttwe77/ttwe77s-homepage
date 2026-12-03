@@ -1299,7 +1299,8 @@
   }
 
   function authHeaders(key) {
-    const k = (key || '').trim();
+    // 不传 key 时取当前服务商存的 Key，避免聊天请求忘了带鉴权头
+    const k = String(key == null ? apiKey() : key).trim();
     return k ? { Authorization: 'Bearer ' + k } : {};
   }
 
@@ -1364,7 +1365,7 @@
 
     const res = await fetch(withBase('/v1/chat/completions'), {
       method: 'POST',
-      headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+      headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders(apiKey())),
       body: JSON.stringify(body),
       signal: opts.signal,
     });
@@ -1375,7 +1376,11 @@
         const t = await res.text();
         try { detail = JSON.parse(t).error?.message || t; } catch (_) { detail = t; }
       } catch (_) {}
-      throw new Error('HTTP ' + res.status + (detail ? '：' + String(detail).slice(0, 180) : ''));
+      // 401 且本地压根没存 Key 时，直说原因，别让人对着「Invalid API Key」猜谜
+      const hint = res.status === 401 && !apiKey()
+        ? '（当前服务商「' + PROVIDERS[S.provider].label + '」没存 API Key，去设置里填并保存）'
+        : '';
+      throw new Error('HTTP ' + res.status + (detail ? '：' + String(detail).slice(0, 180) : '') + hint);
     }
 
     if (!res.body) {

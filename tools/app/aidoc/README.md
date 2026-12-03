@@ -236,6 +236,8 @@ llama-server -m your-model.gguf --port 9931 --cors
 
 模型 ID 留空时取 `/v1/models` 返回的第一个。
 
+如果启动时加了 `--api-key xxx`（例如 `--api-key sk-123456`），要在设置里把同一个 Key 填进「API Key」并保存；页面会把它作为 `Authorization: Bearer` 发给 `/v1/models` 和 `/v1/chat/completions`。没填的话探测和续写都会收到 `HTTP 401：Invalid API Key`。Key 按服务商分别存，切预设不会串味。
+
 ### 接云端 OpenAI 兼容服务
 
 设置 → 服务商预设选一个（OpenAI / DeepSeek / Kimi / 通义 / 自定义），地址和默认模型会自动填好，然后：
