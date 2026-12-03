@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>个人状态</title>
-  <meta name="description" content="个人设备状态页面，实时显示在线状态、正在运行的程序和最后更新时间。">
+  <meta name="description" content="个人设备状态页面，实时显示在线状态、正在运行的程序、最后更新时间以及键盘鼠标按键热力图。">
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><defs><linearGradient id='bgGrad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' stop-color='%2321a5e3'/><stop offset='100%25' stop-color='%234454F8'/></linearGradient><radialGradient id='pulseGrad' cx='50%25' cy='50%25' r='50%25'><stop offset='0%25' stop-color='%23169B5B' stop-opacity='0.4'/><stop offset='100%25' stop-color='%23169B5B' stop-opacity='0'/></radialGradient></defs><rect width='24' height='24' rx='6' fill='url(%23bgGrad)'/><circle cx='12' cy='12' r='10' stroke='%23FFFFFF' stroke-width='0.75' fill='none' opacity='0.3' stroke-dasharray='2 3'/><circle cx='12' cy='9.5' r='3' fill='%23FFFFFF'/><path d='M7 17c0-3 10-3 10 0' stroke='%23FFFFFF' stroke-width='2.5' stroke-linecap='round' fill='none'/><circle cx='18.5' cy='5.5' r='4.5' fill='url(%23pulseGrad)'/><circle cx='18.5' cy='5.5' r='3.5' fill='%23169B5B' stroke='%23FFFFFF' stroke-width='1.5'/></svg>">
   <meta name="theme-color" content="#21a5e3">
@@ -144,7 +144,8 @@
       position: relative;
       z-index: 1;
       width: 100%;
-      max-width: 560px;
+      min-width: 0;
+      max-width: 960px;
       background: var(--color-bg-white);
       border: 1px solid var(--color-border);
       border-radius: var(--radius-xl);
@@ -570,6 +571,341 @@
       }
     }
 
+    /* ==================== 输入热力图 ==================== */
+    .heatmap-panel {
+      position: relative;
+      padding: 14px 14px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      background:
+        radial-gradient(120% 100% at 0% 0%, rgba(33, 165, 227, .07), transparent 55%),
+        var(--color-bg-soft);
+    }
+
+    .heat-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .heat-stat {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 4px 10px;
+      background: var(--color-bg-white);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-full);
+      box-shadow: var(--shadow-card);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      line-height: 1.4;
+    }
+
+    .heat-stat i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-primary);
+      align-self: center;
+    }
+
+    .heat-stat--mouse i {
+      background: var(--color-orchid);
+    }
+
+    .heat-stat b {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .2px;
+    }
+
+    .heat-stat em {
+      font-style: normal;
+      font-size: 10.5px;
+      color: var(--color-text-disabled);
+    }
+
+    .heat-legend {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      color: var(--color-text-disabled);
+    }
+
+    .heat-legend__bar {
+      display: block;
+      width: 96px;
+      height: 7px;
+      border-radius: 99px;
+      border: 1px solid rgba(0, 0, 0, .06);
+    }
+
+    .heatmap-body {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .kbd-scroll {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+
+    #kbd,
+    #mouse {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    #kbd .key rect {
+      stroke: var(--color-border-strong);
+      stroke-width: .3;
+      transition: fill .5s cubic-bezier(.22, .61, .36, 1), stroke .15s ease, stroke-width .15s ease;
+    }
+
+    #kbd .key text {
+      font-family: var(--font-sans);
+      font-weight: 600;
+      letter-spacing: .01em;
+      pointer-events: none;
+      user-select: none;
+      transition: fill .5s ease;
+    }
+
+    #kbd .key:hover rect {
+      stroke: var(--color-primary);
+      stroke-width: 1.4;
+    }
+
+    #kbd .key:hover text {
+      font-weight: 700;
+    }
+
+    .mouse-panel {
+      flex: 0 0 158px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mouse-panel__title {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--color-text-secondary);
+    }
+
+    .mouse-panel__title small {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: .16em;
+      color: var(--color-text-disabled);
+    }
+
+    .mouse-body {
+      fill: var(--color-bg-white);
+      stroke: var(--color-border-strong);
+      stroke-width: 1.3;
+    }
+
+    .mouse-outline {
+      fill: none;
+      stroke: var(--color-border-strong);
+      stroke-width: 1.3;
+    }
+
+    .mouse-region {
+      fill: #E8EFF6;
+      stroke: transparent;
+      stroke-width: 1;
+      cursor: pointer;
+      transition: fill .5s cubic-bezier(.22, .61, .36, 1), stroke .15s ease;
+    }
+
+    .mouse-region:hover {
+      stroke: var(--color-primary);
+      stroke-width: 1.4;
+    }
+
+    .mouse-split {
+      stroke: var(--color-border-strong);
+      stroke-width: .9;
+      stroke-linecap: round;
+    }
+
+    .mouse-text {
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 9px;
+      letter-spacing: .02em;
+      text-anchor: middle;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .mouse-count {
+      font-size: 8px;
+      font-weight: 600;
+      opacity: .9;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mouse-side-label {
+      font-family: var(--font-sans);
+      font-size: 6.4px;
+      font-weight: 700;
+      fill: var(--color-text-disabled);
+      letter-spacing: .04em;
+    }
+
+    .mouse-mid-label {
+      font-family: var(--font-sans);
+      font-size: 6.6px;
+      font-weight: 600;
+      fill: var(--color-text-secondary);
+      letter-spacing: .04em;
+    }
+
+    .heat-caption {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      margin-top: 12px;
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--color-text-secondary);
+    }
+
+    .heat-caption b {
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .heat-caption .muted {
+      color: var(--color-text-disabled);
+    }
+
+    .heat-tip {
+      position: absolute;
+      z-index: 6;
+      top: 0;
+      left: 0;
+      max-width: 220px;
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      background: rgba(24, 38, 58, .94);
+      color: #fff;
+      font-size: 11.5px;
+      line-height: 1.45;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .22);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -100%) translateY(-8px);
+      transition: opacity .12s ease;
+      white-space: nowrap;
+    }
+
+    .heat-tip.is-visible {
+      opacity: 1;
+    }
+
+    .heat-tip b {
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .heat-tip span {
+      display: block;
+      color: rgba(255, 255, 255, .72);
+      font-size: 10.5px;
+    }
+
+    .kbd-hint {
+      display: none;
+    }
+
+    :root[data-theme="dark"] .heat-legend__bar {
+      border-color: rgba(255, 255, 255, .12);
+    }
+
+    :root[data-theme="dark"] .mouse-region {
+      fill: #2A3547;
+    }
+
+    :root[data-theme="dark"] .heat-tip {
+      background: rgba(240, 246, 255, .96);
+      color: #12161F;
+    }
+
+    :root[data-theme="dark"] .heat-tip span {
+      color: rgba(18, 22, 31, .62);
+    }
+
+    @media (max-width:840px) {
+      .heatmap-body {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .mouse-panel {
+        flex: 0 0 auto;
+        width: 172px;
+        margin: 6px auto 0;
+      }
+
+      .kbd-hint {
+        display: block;
+        margin: 2px 0 4px;
+        text-align: center;
+        font-size: 10px;
+        color: var(--color-text-disabled);
+      }
+
+      #kbd {
+        min-width: 600px;
+      }
+    }
+
+    @media (max-width:640px) {
+      .heatmap-panel {
+        padding: 12px 10px 10px;
+      }
+
+      .heat-legend {
+        margin-left: 0;
+        width: 100%;
+        justify-content: flex-end;
+      }
+
+      #kbd {
+        min-width: 560px;
+      }
+
+      .heat-tip {
+        max-width: 180px;
+      }
+    }
+
     /* ==================== 深色模式变量与适配 ==================== */
     :root[data-theme="dark"] {
       color-scheme: dark;
@@ -781,6 +1117,84 @@
     <section>
       <h2 class="section-title">正在运行<span class="section-title__sub">RUNNING</span></h2>
       <ul class="programs" id="programs"></ul>
+    </section>
+
+    <section>
+      <h2 class="section-title">输入热力图<span class="section-title__sub">INPUT HEATMAP</span></h2>
+
+      <div class="heatmap-panel" id="heatmap-panel">
+        <div class="heat-toolbar">
+          <span class="heat-stat"><i></i>键盘<b id="heat-kbd-total">--</b><em>次</em></span>
+          <span class="heat-stat heat-stat--mouse"><i></i>鼠标<b id="heat-mouse-total">--</b><em>次</em></span>
+          <span class="heat-legend">
+            <span>少</span>
+            <i class="heat-legend__bar" id="heat-legend-bar"></i>
+            <span>多</span>
+          </span>
+        </div>
+
+        <div class="heatmap-body">
+          <div class="kbd-scroll">
+            <svg id="kbd" role="img" aria-label="键盘按键次数热力图"></svg>
+          </div>
+
+          <div class="kbd-hint">← 左右滑动查看完整键盘 →</div>
+
+          <div class="mouse-panel">
+            <div class="mouse-panel__title">鼠标<small>MOUSE</small></div>
+            <svg id="mouse" viewBox="0 0 180 210" role="img" aria-label="鼠标按键次数热力图">
+              <defs>
+                <clipPath id="mouse-clip">
+                  <path
+                    d="M90 8 C60 8 42 38 40 80 L40 160 C40 188 62 202 90 202 C118 202 140 188 140 160 L140 80 C138 38 120 8 90 8 Z" />
+                </clipPath>
+              </defs>
+
+              <!-- 鼠标外壳 -->
+              <path class="mouse-body"
+                d="M90 8 C60 8 42 38 40 80 L40 160 C40 188 62 202 90 202 C118 202 140 188 140 160 L140 80 C138 38 120 8 90 8 Z" />
+
+              <!-- 左右键 -->
+              <g clip-path="url(#mouse-clip)">
+                <rect data-mouse="1" class="mouse-region" x="30" y="6" width="60" height="82" />
+                <rect data-mouse="2" class="mouse-region" x="90" y="6" width="60" height="82" />
+              </g>
+              <line class="mouse-split" x1="90" y1="8" x2="90" y2="88" />
+
+              <!-- 滚轮 / 中键 -->
+              <rect data-mouse="3" class="mouse-region" x="82.5" y="22" width="15" height="30" rx="7.5" />
+
+              <!-- 侧键（上 X2 / 下 X1） -->
+              <rect data-mouse="5" class="mouse-region" x="33" y="104" width="9" height="26" rx="4.5" />
+              <rect data-mouse="4" class="mouse-region" x="33" y="136" width="9" height="26" rx="4.5" />
+
+              <!-- 描边覆盖在热力块之上 -->
+              <path class="mouse-outline"
+                d="M90 8 C60 8 42 38 40 80 L40 160 C40 188 62 202 90 202 C118 202 140 188 140 160 L140 80 C138 38 120 8 90 8 Z" />
+
+              <!-- 文字 -->
+              <text class="mouse-text" id="m-left-label" x="62" y="56">左键</text>
+              <text class="mouse-text mouse-count" id="m-left-count" x="62" y="70">--</text>
+              <text class="mouse-text" id="m-right-label" x="118" y="56">右键</text>
+              <text class="mouse-text mouse-count" id="m-right-count" x="118" y="70">--</text>
+
+              <line class="mouse-split" x1="90" y1="52" x2="90" y2="88" opacity=".35" />
+              <text class="mouse-mid-label" x="90" y="104" text-anchor="middle">中键 <tspan id="m-mid-count">--</tspan></text>
+
+              <text class="mouse-side-label" x="49" y="120">X2</text>
+              <text class="mouse-side-label" x="49" y="152">X1</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="heat-caption">
+          <span id="heat-cap-kbd">键盘：--</span>
+          <span id="heat-cap-mouse">鼠标：--</span>
+          <span class="muted" id="heat-cap-src">数据加载中…</span>
+        </div>
+
+        <div class="heat-tip" id="heat-tip"></div>
+      </div>
     </section>
 
     <footer class="foot">
@@ -1067,6 +1481,402 @@
           apply(e.matches ? 'dark' : 'light', false);
         });
       }
+    })();
+  </script>
+  <script>
+    /* ==================== 输入热力图 ==================== */
+    (function () {
+      'use strict';
+
+      var DATA_URL = 'data/clickpulse_key_counts.json';
+      var NS = 'http://www.w3.org/2000/svg';
+
+      var U = 10;        // 1u = 10 SVG 单位
+      var KH = 10;       // 单行键高
+      var KGAP = 1.0;    // 键间距
+      var RGAP = 1.4;    // 行间距
+      var PAD = 2;
+      var KB_W = 22.7 * U;
+      var KB_H = 6 * KH + 5 * RGAP;
+      var HEAT_MAX = 9000;   // 色阶上限，左键次数远超，做截断以保留键盘细节
+
+      var LIGHT_STOPS = [
+        [0.00, [241, 246, 250]],
+        [0.20, [214, 236, 250]],
+        [0.45, [143, 205, 242]],
+        [0.66, [75, 171, 229]],
+        [0.84, [47, 132, 214]],
+        [1.00, [68, 84, 248]]
+      ];
+      var DARK_STOPS = [
+        [0.00, [35, 44, 59]],
+        [0.20, [30, 58, 82]],
+        [0.45, [28, 91, 131]],
+        [0.66, [38, 135, 185]],
+        [0.84, [74, 176, 232]],
+        [1.00, [140, 155, 255]]
+      ];
+
+      var KB_TOTALS = {};
+      var MOUSE_TOTALS = {};
+      var TOTALS = { keyboard: 0, mouse: 0 };
+      var SCALE_MAX = HEAT_MAX;
+      var KEY_SET = {};
+
+      var MOUSE_META = {
+        1: { label: '鼠标左键', labelEl: 'm-left-label', countEl: 'm-left-count' },
+        2: { label: '鼠标右键', labelEl: 'm-right-label', countEl: 'm-right-count' },
+        3: { label: '鼠标中键', countEl: 'm-mid-count' },
+        4: { label: '侧键 X1' },
+        5: { label: '侧键 X2' }
+      };
+
+      function K(label, x, w, name, h) {
+        return {
+          label: label,
+          x: x,
+          w: w,
+          name: name || label,
+          h: h || 1
+        };
+      }
+
+      /* ---------- 104 键全尺寸布局（键名与 ClickPulse 统一物理键码一致） ---------- */
+      var ROWS = [
+        [
+          K('Esc', 0, 1),
+          K('F1', 2, 1), K('F2', 3, 1), K('F3', 4, 1), K('F4', 5, 1),
+          K('F5', 6.25, 1), K('F6', 7.25, 1), K('F7', 8.25, 1), K('F8', 9.25, 1),
+          K('F9', 10.5, 1), K('F10', 11.5, 1), K('F11', 12.5, 1), K('F12', 13.5, 1),
+          K('PrtSc', 15.35, 1, 'PrintScreen'), K('ScrLk', 16.35, 1, 'ScrollLock'), K('Pause', 17.35, 1),
+          K('静音', 18.7, 1.32, 'Mute'), K('音量-', 20.02, 1.33, 'Volume Down'), K('音量+', 21.35, 1.35, 'Volume Up')
+        ],
+        [
+          K('`', 0, 1),
+          K('1', 1, 1), K('2', 2, 1), K('3', 3, 1), K('4', 4, 1),
+          K('5', 5, 1), K('6', 6, 1), K('7', 7, 1), K('8', 8, 1),
+          K('9', 9, 1), K('0', 10, 1),
+          K('-', 11, 1), K('=', 12, 1), K('Backspace', 13, 2),
+          K('Ins', 15.35, 1, 'Insert'), K('Home', 16.35, 1), K('PgUp', 17.35, 1, 'Page Up'),
+          K('Num', 18.7, 1, 'NumLock'), K('/', 19.7, 1, 'NumPad /'),
+          K('*', 20.7, 1, 'NumPad *'), K('-', 21.7, 1, 'NumPad -')
+        ],
+        [
+          K('Tab', 0, 1.5),
+          K('Q', 1.5, 1), K('W', 2.5, 1), K('E', 3.5, 1), K('R', 4.5, 1),
+          K('T', 5.5, 1), K('Y', 6.5, 1), K('U', 7.5, 1), K('I', 8.5, 1),
+          K('O', 9.5, 1), K('P', 10.5, 1),
+          K('[', 11.5, 1), K(']', 12.5, 1), K('\\', 13.5, 1.5),
+          K('Del', 15.35, 1, 'Delete'), K('End', 16.35, 1), K('PgDn', 17.35, 1, 'Page Down'),
+          K('7', 18.7, 1, 'NumPad 7'), K('8', 19.7, 1, 'NumPad 8'), K('9', 20.7, 1, 'NumPad 9'),
+          K('+', 21.7, 1, 'NumPad +', 2)
+        ],
+        [
+          K('Caps', 0, 1.75, 'CapsLock'),
+          K('A', 1.75, 1), K('S', 2.75, 1), K('D', 3.75, 1), K('F', 4.75, 1),
+          K('G', 5.75, 1), K('H', 6.75, 1), K('J', 7.75, 1), K('K', 8.75, 1),
+          K('L', 9.75, 1), K(';', 10.75, 1), K("'", 11.75, 1),
+          K('Enter', 12.75, 2.25),
+          K('4', 18.7, 1, 'NumPad 4'), K('5', 19.7, 1, 'NumPad 5'), K('6', 20.7, 1, 'NumPad 6')
+        ],
+        [
+          K('Shift', 0, 2.25, 'Left Shift'),
+          K('Z', 2.25, 1), K('X', 3.25, 1), K('C', 4.25, 1), K('V', 5.25, 1),
+          K('B', 6.25, 1), K('N', 7.25, 1), K('M', 8.25, 1),
+          K(',', 9.25, 1), K('.', 10.25, 1), K('/', 11.25, 1),
+          K('Shift', 12.25, 2.75, 'Right Shift'),
+          K('↑', 16.35, 1, 'Up'),
+          K('1', 18.7, 1, 'NumPad 1'), K('2', 19.7, 1, 'NumPad 2'), K('3', 20.7, 1, 'NumPad 3'),
+          K('Ent', 21.7, 1, 'NumPad Enter', 2)
+        ],
+        [
+          K('Ctrl', 0, 1.25, 'Left Ctrl'), K('Win', 1.25, 1.25, 'Left Win'),
+          K('Alt', 2.5, 1.25, 'Left Alt'), K('Space', 3.75, 6.25),
+          K('Alt', 10, 1.25, 'Right Alt'), K('Win', 11.25, 1.25, 'Right Win'),
+          K('Menu', 12.5, 1.25), K('Ctrl', 13.75, 1.25, 'Right Ctrl'),
+          K('←', 15.35, 1, 'Left'), K('↓', 16.35, 1, 'Down'), K('→', 17.35, 1, 'Right'),
+          K('0', 18.7, 2, 'NumPad 0'), K('.', 20.7, 1, 'NumPad .')
+        ]
+      ];
+
+      function $(id) { return document.getElementById(id); }
+      function num(n) { return (n || 0).toLocaleString('zh-CN'); }
+
+      function isDark() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+      }
+
+      function colorAt(t, stops) {
+        t = Math.max(0, Math.min(1, t));
+        for (var i = 1; i < stops.length; i++) {
+          if (t <= stops[i][0]) {
+            var a = stops[i - 1], b = stops[i];
+            var f = (t - a[0]) / (b[0] - a[0] || 1);
+            return [
+              Math.round(a[1][0] + (b[1][0] - a[1][0]) * f),
+              Math.round(a[1][1] + (b[1][1] - a[1][1]) * f),
+              Math.round(a[1][2] + (b[1][2] - a[1][2]) * f)
+            ];
+          }
+        }
+        return stops[stops.length - 1][1];
+      }
+
+      function rgb(c) {
+        return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+      }
+
+      function channel(v) {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      }
+
+      function ink(c) {
+        var l = 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+        return l > 0.2 ? '#0F1D2B' : '#FFFFFF';
+      }
+
+      function heatT(v, max) {
+        if (!v || v <= 0) return 0;
+        return Math.min(1, Math.log1p(v) / Math.log1p(max || 1));
+      }
+
+      function gradient(stops) {
+        return 'linear-gradient(90deg,' + stops.map(function (s) {
+          return rgb(s[1]) + ' ' + Math.round(s[0] * 100) + '%';
+        }).join(',') + ')';
+      }
+
+      function fitFont(label, wUnits) {
+        var maxW = wUnits * U - 1.8;
+        if (/[^\x00-\x7F]/.test(label)) {
+          // 中文标签按 1em 估算，避免“音量-/音量+”贴边
+          var cf = 2.6;
+          var cw = label.length * cf * 0.95;
+          if (cw > maxW) cf *= maxW / cw;
+          return Math.max(1.85, cf);
+        }
+        var fs = 3.3;
+        if (label.length > 4) fs = 2.9;
+        if (label.length > 6) fs = 2.5;
+        var est = label.length * fs * 0.62;
+        if (est > maxW) fs *= maxW / est;
+        return Math.max(1.85, fs);
+      }
+
+      /* ---------- 构建键盘 ---------- */
+      function buildKeyboard() {
+        var svg = $('kbd');
+        svg.setAttribute('viewBox', '0 0 ' + (KB_W + PAD * 2) + ' ' + (KB_H + PAD * 2));
+
+        ROWS.forEach(function (keys, r) {
+          keys.forEach(function (key) {
+            var g = document.createElementNS(NS, 'g');
+            g.setAttribute('class', 'key');
+            g.setAttribute('data-key', key.name);
+            g.setAttribute('data-label', key.name);
+
+            var x = PAD + key.x * U + KGAP / 2;
+            var y = PAD + r * (KH + RGAP) + KGAP / 2;
+            var w = key.w * U - KGAP;
+            var h = key.h * KH + (key.h - 1) * RGAP - KGAP;
+
+            var rect = document.createElementNS(NS, 'rect');
+            rect.setAttribute('x', x);
+            rect.setAttribute('y', y);
+            rect.setAttribute('width', w);
+            rect.setAttribute('height', h);
+            rect.setAttribute('rx', 1.8);
+            rect.setAttribute('fill', '#EEF3F8');
+
+            var text = document.createElementNS(NS, 'text');
+            var fs = fitFont(key.label, key.w);
+            text.setAttribute('x', x + w / 2);
+            text.setAttribute('y', y + h / 2);
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('dominant-baseline', 'central');
+            text.setAttribute('font-size', fs);
+            text.setAttribute('fill', '#1F2D3D');
+            text.textContent = key.label;
+
+            g.appendChild(rect);
+            g.appendChild(text);
+            svg.appendChild(g);
+
+            KEY_SET[key.name] = true;
+          });
+        });
+      }
+
+      /* ---------- 上色 ---------- */
+      function paint() {
+        var stops = isDark() ? DARK_STOPS : LIGHT_STOPS;
+
+        document.querySelectorAll('#kbd .key').forEach(function (g) {
+          var name = g.getAttribute('data-key');
+          var v = KB_TOTALS[name] || 0;
+          var c = colorAt(heatT(v, SCALE_MAX), stops);
+          g.querySelector('rect').setAttribute('fill', rgb(c));
+          g.querySelector('text').setAttribute('fill', ink(c));
+        });
+
+        document.querySelectorAll('#mouse [data-mouse]').forEach(function (el) {
+          var code = +el.getAttribute('data-mouse');
+          var v = MOUSE_TOTALS[code] || 0;
+          var c = colorAt(heatT(v, SCALE_MAX), stops);
+          el.style.fill = rgb(c);
+          var meta = MOUSE_META[code];
+          if (meta && meta.labelEl) $(meta.labelEl).setAttribute('fill', ink(c));
+          if (meta && meta.countEl) $(meta.countEl).setAttribute('fill', ink(c));
+        });
+
+        $('heat-legend-bar').style.background = gradient(stops);
+      }
+
+      /* ---------- 文案 ---------- */
+      function updateCaption(source) {
+        var topName = null;
+        Object.keys(KEY_SET).forEach(function (name) {
+          var v = KB_TOTALS[name] || 0;
+          if (topName === null || v > (KB_TOTALS[topName] || 0)) topName = name;
+        });
+
+        if (topName !== null) {
+          $('heat-cap-kbd').innerHTML = '键盘最高 <b>' + topName + '</b> · <b>' +
+            num(KB_TOTALS[topName]) + '</b> 次';
+        }
+
+        var left = MOUSE_TOTALS[1] || 0;
+        var leftPct = TOTALS.mouse ? (left / TOTALS.mouse * 100).toFixed(1) : '0.0';
+        $('heat-cap-mouse').innerHTML = '左键 <b>' + num(left) + '</b> 次（' + leftPct + '%）· 右键 <b>' +
+          num(MOUSE_TOTALS[2]) + '</b> · 中键 <b>' + num(MOUSE_TOTALS[3]) + '</b> · 侧键 <b>X1 ' +
+          num(MOUSE_TOTALS[4]) + ' · X2 ' + num(MOUSE_TOTALS[5]) + '</b>';
+
+        var mappedSum = 0;
+        Object.keys(KEY_SET).forEach(function (name) {
+          mappedSum += KB_TOTALS[name] || 0;
+        });
+        var unmapped = Math.max(0, TOTALS.keyboard - mappedSum);
+        var exported = source && source.exported_at ? source.exported_at.replace('T', ' ').slice(0, 16) : '';
+        $('heat-cap-src').textContent =
+          (exported ? 'ClickPulse 导出 ' + exported + ' · ' : '') + '未映射键码 ' + num(unmapped) + ' 次';
+
+        $('heat-kbd-total').textContent = num(TOTALS.keyboard);
+        $('heat-mouse-total').textContent = num(TOTALS.mouse);
+
+        $('m-left-count').textContent = num(MOUSE_TOTALS[1]);
+        $('m-right-count').textContent = num(MOUSE_TOTALS[2]);
+        $('m-mid-count').textContent = num(MOUSE_TOTALS[3]);
+      }
+
+      /* ---------- 悬浮提示 ---------- */
+      var tip = $('heat-tip');
+      var panel = $('heatmap-panel');
+      var hideTimer = null;
+      var touchMode = false;
+
+      function hideTip() {
+        tip.classList.remove('is-visible');
+      }
+
+      function showTip(el, clientX, clientY) {
+        var inKbd = !!el.closest('#kbd');
+        var key = inKbd ? el.getAttribute('data-key') : null;
+        var code = inKbd ? null : el.getAttribute('data-mouse');
+        var label = inKbd ? key : (MOUSE_META[+code] || {}).label;
+        var value = inKbd ? (KB_TOTALS[key] || 0) : (MOUSE_TOTALS[+code] || 0);
+        var scope = inKbd ? TOTALS.keyboard : TOTALS.mouse;
+        var scopeName = inKbd ? '键盘' : '鼠标';
+
+        tip.textContent = '';
+        var b = document.createElement('b');
+        b.textContent = label || '未知按键';
+        var s = document.createElement('span');
+        var line = num(value) + ' 次';
+        if (value && scope) line += ' · 占' + scopeName + ' ' + (value / scope * 100).toFixed(1) + '%';
+        s.textContent = line;
+        tip.appendChild(b);
+        tip.appendChild(s);
+
+        var pr = panel.getBoundingClientRect();
+        var half = Math.min(tip.offsetWidth / 2 + 6, pr.width / 2);
+        var left = Math.max(half, Math.min(clientX - pr.left, pr.width - half));
+        var top = Math.max(tip.offsetHeight + 10, clientY - pr.top);
+
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+        tip.classList.add('is-visible');
+      }
+
+      function bindTip(svgId) {
+        var svg = $(svgId);
+        if (!svg) return;
+
+        svg.addEventListener('pointermove', function (ev) {
+          if (ev.pointerType === 'touch') return;
+          var el = ev.target.closest ? ev.target.closest('[data-key],[data-mouse]') : null;
+          if (!el) { hideTip(); return; }
+          touchMode = false;
+          showTip(el, ev.clientX, ev.clientY);
+        });
+
+        svg.addEventListener('pointerleave', function () {
+          if (!touchMode) hideTip();
+        });
+
+        svg.addEventListener('pointerdown', function (ev) {
+          var el = ev.target.closest ? ev.target.closest('[data-key],[data-mouse]') : null;
+          if (!el) return;
+          touchMode = ev.pointerType === 'touch';
+          showTip(el, ev.clientX, ev.clientY);
+          clearTimeout(hideTimer);
+          if (touchMode) hideTimer = setTimeout(hideTip, 2600);
+        });
+      }
+
+      /* ---------- 数据 ---------- */
+      function applyData(data) {
+        var kb = {}, mouse = {}, maxVal = 0;
+
+        (data.totals || []).forEach(function (item) {
+          if (item.device === 'mouse') {
+            mouse[item.code] = item.total;
+            TOTALS.mouse += item.total;
+          } else if (item.device === 'keyboard') {
+            var name = item.key || ('code_' + item.code);
+            kb[name] = (kb[name] || 0) + item.total;
+            TOTALS.keyboard += item.total;
+          }
+          if (item.total > maxVal) maxVal = item.total;
+        });
+
+        KB_TOTALS = kb;
+        MOUSE_TOTALS = mouse;
+        SCALE_MAX = Math.min(HEAT_MAX, maxVal || 1);
+
+        paint();
+        updateCaption(data.source);
+      }
+
+      buildKeyboard();
+      paint();
+      bindTip('kbd');
+      bindTip('mouse');
+
+      new MutationObserver(paint).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme']
+      });
+
+      fetch(DATA_URL + '?_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(applyData)
+        .catch(function (e) {
+          $('heat-cap-src').textContent = '热力图数据加载失败：' + e.message;
+        });
     })();
   </script>
 </body>
