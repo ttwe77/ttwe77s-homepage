@@ -21,10 +21,25 @@
       <width>144</width>
       <height>144</height>
     </image>
-    <pubDate>Wed, 02 Dec 2026 00:20:11 +0800</pubDate>
-    <lastBuildDate>Wed, 02 Dec 2026 00:20:11 +0800</lastBuildDate>
+    <pubDate>Mon, 07 Dec 2026 00:24:17 +0800</pubDate>
+    <lastBuildDate>Mon, 07 Dec 2026 00:24:17 +0800</lastBuildDate>
     <generator>genrss.py</generator>
     <atom:link href="https://www.ttwe77.cn/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>我的密码管理器：从使用到私有化部署</title>
+      <link>https://www.ttwe77.cn/blog/my-vaultwarden.html</link>
+      <guid isPermaLink="true">https://www.ttwe77.cn/blog/my-vaultwarden.html</guid>
+      <pubDate>Mon, 07 Dec 2026 00:24:17 +0800</pubDate>
+      <atom:updated>2026-12-07T00:24:17+08:00</atom:updated>
+      <category domain="urn:ttwe77:category">运维</category>
+      <category domain="urn:ttwe77:tag">Vaultwarden</category>
+      <category domain="urn:ttwe77:tag">Bitwarden</category>
+      <category domain="urn:ttwe77:tag">自托管</category>
+      <category domain="urn:ttwe77:tag">musl</category>
+      <category domain="urn:ttwe77:tag">systemd</category>
+      <description>从 Bitwarden 迁移到自己部署的 Vaultwarden：在 1.87 GiB 的阿里云机器上编译被 OOM 杀掉，换 Kali 笔记本做 musl 静态编译，配用户级 systemd 和 nginx，最后只留 Tailscale 内网访问。</description>
+      <dc:creator>ttwe77</dc:creator>
+    </item>
     <item>
       <title>我用 64 个w作为密码，结果被打脸了</title>
       <link>https://www.ttwe77.cn/blog/passwd-strength.html</link>
