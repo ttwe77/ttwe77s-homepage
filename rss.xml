@@ -21,10 +21,26 @@
       <width>144</width>
       <height>144</height>
     </image>
-    <pubDate>Mon, 07 Dec 2026 00:24:17 +0800</pubDate>
-    <lastBuildDate>Mon, 07 Dec 2026 00:24:17 +0800</lastBuildDate>
+    <pubDate>Mon, 07 Dec 2026 20:52:13 +0800</pubDate>
+    <lastBuildDate>Mon, 07 Dec 2026 20:52:13 +0800</lastBuildDate>
     <generator>genrss.py</generator>
     <atom:link href="https://www.ttwe77.cn/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>校园网到底有没有 AP 隔离？ARP、tcpdump、nginx 三件套实测</title>
+      <link>https://www.ttwe77.cn/blog/Campus-network-AP-isolation.html</link>
+      <guid isPermaLink="true">https://www.ttwe77.cn/blog/Campus-network-AP-isolation.html</guid>
+      <pubDate>Mon, 07 Dec 2026 20:52:13 +0800</pubDate>
+      <atom:updated>2026-12-07T20:52:13+08:00</atom:updated>
+      <category domain="urn:ttwe77:category">运维</category>
+      <category domain="urn:ttwe77:tag">ARP</category>
+      <category domain="urn:ttwe77:tag">AP隔离</category>
+      <category domain="urn:ttwe77:tag">tcpdump</category>
+      <category domain="urn:ttwe77:tag">ICMP</category>
+      <category domain="urn:ttwe77:tag">抓包</category>
+      <category domain="urn:ttwe77:tag">网络排错</category>
+      <description>舍友的手机借来当测试机，从 ARP 单播应答、双向 ICMP、tcpdump 嗅探到 nginx 端口验证，一层层排除休眠、防火墙、路由变化等误判，实测校园网同 AP 下跨频段与无线到有线是否真的存在客户端隔离，附一份可直接照抄的复现清单。</description>
+      <dc:creator>ttwe77</dc:creator>
+    </item>
     <item>
       <title>我的密码管理器：从使用到私有化部署</title>
       <link>https://www.ttwe77.cn/blog/my-vaultwarden.html</link>
