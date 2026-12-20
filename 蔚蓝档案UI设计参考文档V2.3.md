@@ -5,7 +5,7 @@
 > 适用范围：所有采用"清新蓝白 + 扁平卡片 + 锐利倾斜"风格的前端项目
 > 参考来源：《蔚蓝档案》游戏 UI、社区复刻项目、本项目实际工程实践
 
-> **v2.3 更新要点**：按钮 `.btn` 的圆角单独收紧为 `5px`（3.1，不动 `--radius-lg` 令牌，令牌仍为 `12px`）；**新增 5.1「文字发虚的四个坑」**——常驻 `will-change: transform`、百分比位移算出半像素（`-2476.8px`）、`animation-fill-mode: both` 不释放图层、小数行高（`24.03px`），同步修正 5.1 核心实现、6.2 翻页参数、6.3 动效原则（新增第 6、7 条）与第十节实现检查清单；强调使用滚动条美化；**`--color-warning` 由 `#FFD84D` 改为 `#FFD340`**（2.1 令牌表 + 2.8 深色 `:root` 同步，4.12 红黄绿灯的黄点为装饰色故保留旧值）；**新增 5.5「重点文字高亮（渐变下半划线）」**——用 `linear-gradient(180deg, transparent 62%, 高亮色 62%)` 硬切给关键句划一道荧光笔，默认 `--color-warning`、可换 `--color-primary-light`；**新增 2.8.3「深色下禁用 `--color-primary`」**——深色作用域内的组件样式一律不得引用 `--color-primary`，铺面改 `--color-primary-surface`，正文 / 链接 / 强调字改用新增的文字令牌（`--color-text-link` `#60A5FA`、`--color-text-link-underline` `#4879B5`、`--color-text-emphasis` `#8FD8FF`、`--color-text-icon` `#AFC4DD`，取值对齐 `tools/genblog/sample.html` 的深色实现），并同步收窄 2.8.1 亮度表、深色适配清单与第十节深色检查清单
+> **v2.3 更新要点**：按钮 `.btn` 的圆角单独收紧为 `5px`（3.1，不动 `--radius-lg` 令牌，令牌仍为 `12px`）；**新增 5.1「文字发虚的四个坑」**——常驻 `will-change: transform`、百分比位移算出半像素（`-2476.8px`）、`animation-fill-mode: both` 不释放图层、小数行高（`24.03px`），同步修正 5.1 核心实现、6.2 翻页参数、6.3 动效原则（新增第 6、7 条）与第十节实现检查清单；强调使用滚动条美化；**`--color-warning` 由 `#FFD84D` 改为 `#FFD340`**（2.1 令牌表 + 2.8 深色 `:root` 同步，4.12 红黄绿灯的黄点为装饰色故保留旧值）；**新增 5.5「重点文字高亮（渐变下半划线）」**——用 `linear-gradient(180deg, transparent 62%, 高亮色 62%)` 硬切给关键句划一道荧光笔，默认 `--color-warning`、可换 `--color-primary-light`；**新增 2.8.3「深色下禁用 `--color-primary`」**——深色作用域内的组件样式一律不得引用 `--color-primary`，铺面改 `--color-primary-surface`，链接改用主色的按下态 `--color-primary-active`（`#35A0D8`），强调字 / 图标改用新增令牌（`--color-text-emphasis` `#8FD8FF`、`--color-text-icon` `#AFC4DD`），并同步收窄 2.8.1 亮度表、深色适配清单与第十节深色检查清单
 
 > **v2.2 更新要点**：把"主题切换"从一句话补成可落地规范——新增**深色 / 浅色切换过渡动画**的完整实现、时序与验收（6.4 重写），新增**SVG 图标规范 + 本项目图标清单**（3.10），重写**主题切换按钮**的成对图标写法（4.10），新增**深色亮度红线与大面积色块压暗令牌**（2.8.1）、**媒体遮罩组件**（4.19）；明确深色下"小面积可亮、大面积必须压暗"的分工，并把头像压暗规则（`.sidebar-avatar img` 的 `brightness(.78) saturate(.88)`）写成硬性要求。
 
@@ -286,16 +286,14 @@
      上面的定义只为兼容 rgba() 混色保留，不再是任何可见元素的颜色来源。
      原来写 --color-primary 的地方：
        铺面 / 背景 / 描边 → --color-primary-surface 及 hover / active
-       正文 / 链接 / 强调字 → --color-text-* / --color-text-link / --color-text-emphasis
+       正文 / 链接 / 强调字 → --color-text-* / --color-primary-active / --color-text-emphasis
      完整替换表见 2.8.3。 */
   --color-primary-surface:        #2277A5;  /* 主按钮底、大片色块、主色描边 */
   --color-primary-surface-hover:  #2E8CBD;
   --color-primary-surface-active: #1C6087;
   --color-primary-muted:          #3992C4;  /* 渐变标题起笔色，不要用 #4FB8F0 */
 
-  /* 文字专用：不再从主色派生（取自 tools/genblog/sample.html 的深色实现） */
-  --color-text-link:           #60A5FA;  /* 正文链接 */
-  --color-text-link-underline: #4879B5;  /* 链接下划线 */
+  /* 文字专用：链接走上面的 --color-primary-active（#35A0D8），这两支不再从主色派生 */
   --color-text-emphasis:       #8FD8FF;  /* strong / chip / 1–2 字强调 */
   --color-text-icon:           #AFC4DD;  /* 功能性图标 / 描边默认色 */
 
@@ -316,7 +314,7 @@
 | 次级块 / 输入区 | 中块 | ≤ 24% | `#232B3A` | 用主色铺底 |
 | 主按钮 / 大面积主色 | 中块 | ≤ 48% | `--color-primary-surface` `#2277A5` | `#4FB8F0` 直接铺底（手电筒） |
 | 渐变大标题 | 小面积但高对比 | ≤ 63% | `#3992C4 → #64B2DC` | 从 `#4FB8F0` 起笔 |
-| 图标 / 链接 / 1–2 字强调 | 小面积 | 可到 65% | `--color-text-link` `#60A5FA` / `--color-text-emphasis` `#8FD8FF` | 直接引用 `--color-primary`；加 `text-shadow` 发光 |
+| 图标 / 链接 / 1–2 字强调 | 小面积 | 可到 65% | 链接 `--color-primary-active` `#35A0D8` / 强调字 `--color-text-emphasis` `#8FD8FF` | 直接引用 `--color-primary`；加 `text-shadow` 发光 |
 | 图片 / 头像 / 封面 | 任意 | 滤镜 `brightness` ≤ 0.82 | `brightness(.78) saturate(.88)` | 原图直出 |
 | 投影 | — | — | `rgba(0,0,0,.38–.5)` | 彩色发光 `rgba(主色,.25)` |
 
@@ -328,7 +326,7 @@
 2. **暗底上不要用纯白文字**——`#EAF2FA` 比 `#FFF` 柔和，长时间看不发毛边
 3. **宁可暗一档，不要亮一分**——暗了还能加对比，亮了只能重做
 
-> 反例：`--color-primary` 在深色下被提到 `#4FB8F0`，**不是**给组件用的——深色下它被整体禁用（见 2.8.3）。铺面用 `--color-primary-surface`，文字和链接用 `--color-text-link` / `--color-text-emphasis`。index.html 里 `.btn--primary` 在深色下被单独压到 `#2277a5`，就是这个道理。
+> 反例：`--color-primary` 在深色下被提到 `#4FB8F0`，**不是**给组件用的——深色下它被整体禁用（见 2.8.3）。铺面用 `--color-primary-surface`，链接用 `--color-primary-active`，强调字用 `--color-text-emphasis`。index.html 里 `.btn--primary` 在深色下被单独压到 `#2277a5`，就是这个道理。
 
 为了让组件可以"无脑"引用 surface，浅色下给它一个回落到主色的默认值：
 
@@ -414,24 +412,24 @@
 | --- | --- | --- |
 | 按钮底、色块、胶囊底、进度填充等"面" | `--color-primary-surface` / `-hover` / `-active` | `#2277A5` / `#2E8CBD` / `#1C6087`，见 2.8.1 |
 | 正文、次要说明 | `--color-text-body` / `--color-text-secondary` | `#C6D2E0` / `#93A3B8` |
-| 正文链接 | `--color-text-link`，下划线用 `--color-text-link-underline` | `#60A5FA` + `#4879B5` |
+| 正文链接 | `--color-primary-active` | `#35A0D8`，下划线 `currentColor` |
 | `strong` / chip / 1–2 字强调 | `--color-text-emphasis` | `#8FD8FF` |
 | 功能性图标 / 描边 | `--color-text-icon`；确需"主色感"时用 `--color-primary-surface` | `#AFC4DD` |
 | 渐变大标题 | `--color-primary-muted` | 起笔 `#3992C4`，见 2.8.1 |
 
-> 文字这一列的取值全部来自 **`tools/genblog/sample.html` 的深色分支**（`.article-body a:not(.chip)` → `#60a5fa`、`strong` / `.chip` → `#8FD8FF`、`.icon-btn` → `#AFC4DD`），不是新造的色值；正文 / 次要文字沿用 2.8 已有的 `--color-text-*`。
+> 链接刻意用主色的**按下态** `--color-primary-active`（`#35A0D8`）：它比 `--color-primary` 暗一档，在 `#12161F` 上约 6.3:1，既有"这是主色系链接"的语义，又不会在暗底上发光。表里其余文字色取自 **`tools/genblog/sample.html` 的深色分支**（`strong` / `.chip` → `#8FD8FF`、`.icon-btn` → `#AFC4DD`），正文 / 次要文字沿用 2.8 已有的 `--color-text-*`。
 
 ```css
 /* 错：深色下把主色写进组件 */
 :root[data-theme="dark"] .btn--primary   { background: var(--color-primary); }
 :root[data-theme="dark"] .article-body a { color: var(--color-primary); }
 
-/* 对：面用 surface，文字用文字令牌 */
+/* 对：面用 surface，链接用主色的按下态 */
 :root[data-theme="dark"] .btn--primary   { background: var(--color-primary-surface); }
-:root[data-theme="dark"] .article-body a { color: var(--color-text-link); }
+:root[data-theme="dark"] .article-body a { color: var(--color-primary-active); }
 ```
 
-> 参考实现备注：`tools/genblog/parts/style.css` 是 `sample.html` 的切分产物，深色链接配色只写在头部「深色模式适配」一处（`#60A5FA` + `#4879B5` 下划线）。曾经在文件末尾追加过一条 `color: #2b51ff` 的同选择器覆盖（注释误写为"普通链接改为黄色"），在 `#12161F` 上只有约 3.3:1、达不到正文 4.5:1，已删除。**不要再补同类末端覆盖**，改配色只改那一处。
+> 参考实现备注：`tools/genblog/parts/style.css` 是 `sample.html` 的切分产物，深色链接配色只写在头部「深色模式适配」一处，已统一为 `color: var(--color-primary-active)` + `border-bottom-color: currentColor`（hover 仅把下划线提亮到 `#fff`）。曾经在文件末尾追加过一条 `color: #2b51ff` 的同选择器覆盖（注释误写为"普通链接改为黄色"），在 `#12161F` 上只有约 3.3:1、达不到正文 4.5:1，已删除。**不要再补同类末端覆盖**，改配色只改那一处。
 
 ### 2.9 背景氛围层
 
@@ -2553,7 +2551,7 @@ new MutationObserver(applyFxTheme).observe(document.documentElement, {
 - [ ] 有色发光阴影已换成黑底投影
 - [ ] 主按钮亮度已压低，不再"手电筒"
 - [ ] 大面积主色已换 `--color-primary-surface`（`#2277A5`），没有直接铺 `#4FB8F0`
-- [ ] 深色下没有任何组件引用 `--color-primary`（链接走 `--color-text-link`，强调字走 `--color-text-emphasis`，见 2.8.3）
+- [ ] 深色下没有任何组件引用 `--color-primary`（链接走 `--color-primary-active`，强调字走 `--color-text-emphasis`，见 2.8.3）
 - [ ] 渐变大标题起笔色已压到 `#3992C4` 一类，不在暗底发光
 - [ ] 头像图片已加 `filter: brightness(.78) saturate(.88)`（`.sidebar-avatar img` 必须有）
 - [ ] 缩略图 / 封面 / 立绘已叠 `rgba(0,0,0,.42–.65)` 遮罩，且 `pointer-events: none`
