@@ -922,11 +922,20 @@ static PowerRule parse_power_rule(const std::string& raw) {
 
 // ============================ 配置结构 ============================
 
+// 一个上报目标。主服务器是 [server]，附加服务器是 [server2] / [server3] ...
+struct Target {
+    std::string url;
+    std::string apiKey;
+};
+
 struct Config {
     std::string url        = "http://127.0.0.1:5000/api/status";
     std::string healthUrl;      // 留空则自动推导
     std::string apiKey;
     int         timeoutMs  = 5000;
+
+    // 附加上报目标（局域网跳板等），同一个请求体再推一遍
+    std::vector<Target> extraTargets;
 
     // 持续推送间隔（秒）。>0 时循环推送；<=0 时只推送一次
     int         intervalSeconds = 30;
@@ -1168,59 +1177,81 @@ static int push_once(Config& cfg, bool quiet, bool verbose,
     js << "}";
     std::string body = js.str();
 
+    // --- 目标列表：主服务器 + [server2..4] ---
+    std::vector<Target> dests;
+    dests.push_back({cfg.url, cfg.apiKey});
+    for (const auto& t : cfg.extraTargets) {
+        if (!t.url.empty()) dests.push_back(t);
+    }
+
     std::wstring method = L"POST";
-    std::wstring url    = utf8_to_wide(cfg.url);
+    int rcPrimary = 0;
 
-    std::vector<std::wstring> headers;
-    headers.push_back(L"Content-Type: application/json; charset=utf-8");
-    headers.push_back(L"Accept: application/json");
-    headers.push_back(L"User-Agent: PersonalStatusRecorder/1.0");
-    if (!cfg.apiKey.empty())
-        headers.push_back(L"X-API-Key: " + utf8_to_wide(cfg.apiKey));
+    for (size_t ti = 0; ti < dests.size(); ++ti) {
+        const bool isPrimary = (ti == 0);
+        std::wstring url = utf8_to_wide(dests[ti].url);
 
-    if (verbose && !quiet) {
-        std::cout << "[请求] POST " << wide_to_utf8(url) << "\n";
-        if (!body.empty()) std::cout << "[请求体] " << body << "\n";
-    }
+        std::vector<std::wstring> headers;
+        headers.push_back(L"Content-Type: application/json; charset=utf-8");
+        headers.push_back(L"Accept: application/json");
+        headers.push_back(L"User-Agent: PersonalStatusRecorder/1.0");
+        if (!dests[ti].apiKey.empty())
+            headers.push_back(L"X-API-Key: " + utf8_to_wide(dests[ti].apiKey));
 
-    // --- 发送 ---
-    HttpResult r = http_request(method, url, body, headers, cfg.timeoutMs);
-
-    if (!r.ok) {
-        std::cerr << "[错误] " << r.error << "\n";
-        return 1;
-    }
-
-    bool httpOk = (r.status >= 200 && r.status < 300);
-
-    if (httpOk) {
-        if (!quiet) {
-            std::cout << "[OK] 状态已更新 (HTTP " << r.status << ")\n";
-            std::string s, tx;
-            if (json_extract(r.body, "status", s))
-                std::cout << "     状态: " << s;
-            if (json_extract(r.body, "status_text", tx))
-                std::cout << " (" << tx << ")";
-            std::cout << "\n";
-            std::string nm, pg, pt, up;
-            if (json_extract(r.body, "name", nm) && !nm.empty())
-                std::cout << "     名称: " << nm << "\n";
-            if (json_extract(r.body, "program_name", pg) && !pg.empty())
-                std::cout << "     程序: " << pg << "\n";
-            if (json_extract(r.body, "program_title", pt) && !pt.empty())
-                std::cout << "     标题: " << pt << "\n";
-            if (json_extract(r.body, "server_updated", up) && !up.empty())
-                std::cout << "     更新: " << up << "\n";
+        if (verbose && !quiet) {
+            std::cout << "[请求] POST " << wide_to_utf8(url) << "\n";
+            if (!body.empty()) std::cout << "[请求体] " << body << "\n";
         }
-        if (verbose) std::cout << r.body << "\n";
-        return 0;
+
+        HttpResult r = http_request(method, url, body, headers, cfg.timeoutMs);
+        bool httpOk = r.ok && (r.status >= 200 && r.status < 300);
+
+        if (httpOk) {
+            if (!quiet) {
+                if (isPrimary) {
+                    std::cout << "[OK] 状态已更新 (HTTP " << r.status << ")\n";
+                    std::string s, tx;
+                    if (json_extract(r.body, "status", s))
+                        std::cout << "     状态: " << s;
+                    if (json_extract(r.body, "status_text", tx))
+                        std::cout << " (" << tx << ")";
+                    std::cout << "\n";
+                    std::string nm, pg, pt, up;
+                    if (json_extract(r.body, "name", nm) && !nm.empty())
+                        std::cout << "     名称: " << nm << "\n";
+                    if (json_extract(r.body, "program_name", pg) && !pg.empty())
+                        std::cout << "     程序: " << pg << "\n";
+                    if (json_extract(r.body, "program_title", pt) && !pt.empty())
+                        std::cout << "     标题: " << pt << "\n";
+                    if (json_extract(r.body, "server_updated", up) && !up.empty())
+                        std::cout << "     更新: " << up << "\n";
+                } else {
+                    std::cout << "[OK] 已同步到 " << wide_to_utf8(url)
+                              << " (HTTP " << r.status << ")\n";
+                }
+            }
+            if (verbose) std::cout << r.body << "\n";
+            continue;
+        }
+
+        if (isPrimary) {
+            if (!r.ok) {
+                std::cerr << "[错误] " << r.error << "\n";
+            } else {
+                std::cerr << "[失败] HTTP " << r.status << "\n";
+                std::string errMsg;
+                if (json_extract(r.body, "error", errMsg)) std::cerr << "       " << errMsg << "\n";
+                else std::cerr << "       " << r.body << "\n";
+            }
+            rcPrimary = 1;
+        } else {
+            // 附加目标（局域网跳板）失败不影响主流程，只提示
+            std::cerr << "[警告] 同步失败 " << wide_to_utf8(url) << " : "
+                      << (r.ok ? ("HTTP " + std::to_string(r.status)) : r.error) << "\n";
+        }
     }
 
-    std::cerr << "[失败] HTTP " << r.status << "\n";
-    std::string errMsg;
-    if (json_extract(r.body, "error", errMsg)) std::cerr << "       " << errMsg << "\n";
-    else std::cerr << "       " << r.body << "\n";
-    return 1;
+    return rcPrimary;
 }
 
 // 按 [power] 规则推送一次，推送完成后恢复 cfg 与内存状态（用于电源事件）
@@ -1603,6 +1634,13 @@ static bool write_default_ini(const std::string& path, std::string& err) {
         ";   <=0: 只推送一次后退出\n"
         "interval_seconds = 30\n"
         "\n"
+        "[server2]\n"
+        "; 附加上报目标（可留空）。局域网跳板、备用服务器都写这里，\n"
+        "; 失败只提示，不影响 [server] 的主流程。\n"
+        "; 不写 api_key 就沿用 [server] 的 key。\n"
+        "url =\n"
+        "api_key =\n"
+        "\n"
         "[status]\n"
         "; 你的名称（必填，用于服务端识别身份）\n"
         "name =\n"
@@ -1879,6 +1917,18 @@ int main() {
     cfg.apiKey     = ini.get("server", "api_key");
     cfg.timeoutMs  = ini.get_int("server", "timeout_ms", cfg.timeoutMs);
     cfg.intervalSeconds = ini.get_int("server", "interval_seconds", cfg.intervalSeconds);
+
+    // [server2] / [server3] / [server4]：附加目标，失败不影响主服务器
+    for (int i = 2; i <= 4; ++i) {
+        std::string sec = "server" + std::to_string(i);
+        std::string u   = ini.get(sec, "url");
+        if (u.empty()) continue;
+        Target t;
+        t.url    = u;
+        t.apiKey = ini.get(sec, "api_key");
+        if (t.apiKey.empty()) t.apiKey = cfg.apiKey;   // 没写就沿用主服务器的 key
+        cfg.extraTargets.push_back(t);
+    }
 
     cfg.name        = ini.get("status", "name");
     cfg.status      = "online";  // 不再从 INI 读取 status，由托盘菜单/命令行控制
