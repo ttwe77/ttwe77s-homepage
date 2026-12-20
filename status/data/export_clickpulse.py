@@ -125,7 +125,7 @@ KEY_NAMES = {
     34: "I", 35: "P", 36: "Enter", 37: "L", 38: "J", 39: "'", 40: "K",
     41: ";", 42: "\\", 43: ",", 44: "/", 45: "N", 46: "M", 47: ".",
     48: "Tab", 49: "Space", 50: "`", 51: "Backspace",
-    53: "Esc", 54: "Right Win", 55: "Left Win", 56: "Left Shift",
+    53: "Esc", 54: "Right Win", 55: "Windows", 56: "Left Shift",
     57: "CapsLock", 58: "Left Alt", 59: "Left Ctrl", 60: "Right Shift",
     61: "Right Alt", 62: "Right Ctrl", 63: "Menu",
     64: "F17", 65: "NumPad .", 67: "NumPad *", 69: "NumPad +",
@@ -149,6 +149,17 @@ KEY_NAMES = {
     0x180AD: "Mute",           # 无扫描码的媒体键（VK 0xAD）
     0x180AE: "Volume Down",    # VK 0xAE
     0x180AF: "Volume Up",      # VK 0xAF
+    # 以下是无扫描码的标准 Windows 媒体/启动键，本机实测全部来自 Fn+F1..F12
+    # （键盘固件把 Fn 层直接翻译成这些 VK，Fn 本身系统收不到）：
+    0x180AC: "Browser Home",   # VK 0xAC  Fn+F2 浏览器主页
+    0x180B0: "Next Track",     # VK 0xB0  Fn+F9 下一曲
+    0x180B1: "Prev Track",     # VK 0xB1  Fn+F7 上一曲
+    0x180B2: "Media Stop",     # VK 0xB2  Fn+F6 停止
+    0x180B3: "Play/Pause",     # VK 0xB3  Fn+F8 播放/暂停
+    0x180B4: "Launch Mail",    # VK 0xB4  Fn+F3 邮件
+    0x180B5: "Media Select",   # VK 0xB5  Fn+F5 默认音乐播放器
+    0x180B6: "Launch App1",    # VK 0xB6  Fn+F1 资源管理器
+    0x180B7: "Launch App2",    # VK 0xB7  Fn+F4 计算器
 }
 
 
@@ -370,7 +381,6 @@ def export(db_path: Path) -> dict:
 
     return {
         "source": {
-            "database": str(db_path.resolve()),
             "size_bytes": db_path.stat().st_size,
             "exported_at": dt.datetime.now().isoformat(timespec="seconds"),
             "time_note": "time 字段为本地时间（naive，无时区信息）",
@@ -429,7 +439,6 @@ def export_counts(db_path: Path) -> dict:
 
     return {
         "source": {
-            "database": str(db_path.resolve()),
             "exported_at": dt.datetime.now().isoformat(timespec="seconds"),
             "key_name_note": "键名按 ClickPulse 统一物理键码映射（Windows 扫描码已规范化），仅供参考；原始 code 为准",
         },
