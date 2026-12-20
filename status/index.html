@@ -48,6 +48,7 @@
       --color-primary: #21a5e3;
       --color-primary-hover: #0E7AE0;
       --color-primary-active: #0B6BC5;
+      --color-primary-surface: var(--color-primary);
       --color-blue-light: #ABD7FF;
       --color-periwinkle: #BEC0EC;
       --color-orchid: #4454F8;
@@ -458,6 +459,20 @@
       box-shadow: 0 0 0 3px rgba(171, 215, 255, .3);
     }
 
+    .foot__more {
+      align-self: flex-start;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--color-text-disabled);
+      text-decoration: none;
+      transition: color .18s ease;
+    }
+
+    .foot__more:hover {
+      color: var(--color-primary);
+      text-decoration: underline;
+    }
+
     /* ==================== 响应式 ==================== */
     @media (max-width:480px) {
       body {
@@ -647,7 +662,6 @@
       width: 96px;
       height: 7px;
       border-radius: 99px;
-      border: 1px solid rgba(0, 0, 0, .06);
     }
 
     .heatmap-body {
@@ -844,10 +858,6 @@
       display: none;
     }
 
-    :root[data-theme="dark"] .heat-legend__bar {
-      border-color: rgba(255, 255, 255, .12);
-    }
-
     :root[data-theme="dark"] .mouse-region {
       fill: #2A3547;
     }
@@ -912,6 +922,7 @@
       --color-primary: #4FB8F0;
       --color-primary-hover: #7ACDFF;
       --color-primary-active: #35A0D8;
+      --color-primary-surface: #2277A5;
       --color-blue-light: #6FA8D6;
       --color-orchid: #8C9BFF;
 
@@ -952,6 +963,11 @@
     /* 头像白边在深色模式下改为卡片底色 */
     :root[data-theme="dark"] .avatar {
       border-color: var(--color-bg-white);
+    }
+
+    /* 卡片底部主色渐变条在深色模式下压暗 */
+    :root[data-theme="dark"] .card::after {
+      background: linear-gradient(90deg, var(--color-primary-surface), var(--color-primary-surface) 60%, transparent);
     }
 
     /* ==================== 主题按钮样式 ==================== */
@@ -1120,6 +1136,901 @@
     </section>
 
     <section>
+      <h2 class="section-title">环境<span class="section-title__sub">ENVIRONMENT</span></h2>
+
+      <style>
+        .env-panel {
+          position: relative;
+          border: 1px solid var(--color-border);
+          border-radius: 14px;
+          background: var(--color-bg-soft);
+          /* 底部留白：给悬停提示框腾出曲线下方的位置，避免压到折线 */
+          padding: 14px 16px 20px;
+        }
+
+        /* 全屏按钮：留在面板内部，全屏后依然能点它退出 */
+        .chart-fs {
+          width: 28px;
+          height: 28px;
+          flex: 0 0 auto;
+          display: grid;
+          place-items: center;
+          padding: 0;
+          border: 1px solid var(--color-border);
+          border-radius: 50%;
+          background: var(--color-bg-white);
+          color: var(--color-text-secondary);
+          cursor: pointer;
+          transition: color .18s ease, border-color .18s ease;
+        }
+
+        .chart-fs:hover {
+          color: var(--color-primary);
+          border-color: var(--color-primary);
+        }
+
+        .chart-fs svg {
+          width: 14px;
+          height: 14px;
+        }
+
+        .chart-fs__exit,
+        .chart-fs.is-on .chart-fs__enter {
+          display: none;
+        }
+
+        .chart-fs.is-on .chart-fs__exit {
+          display: block;
+        }
+
+        .env-fs {
+          position: absolute;
+          top: 10px;
+          right: 10px;
+          z-index: 3;
+        }
+
+        /* 全屏时面板铺满屏幕，曲线吃掉剩余高度 */
+        .env-panel:fullscreen,
+        .env-panel:-webkit-full-screen {
+          display: flex;
+          flex-direction: column;
+          padding: 18px 20px 16px;
+          border-radius: 0;
+          background: var(--color-bg-soft);
+        }
+
+        .env-panel:fullscreen .env-plot,
+        .env-panel:-webkit-full-screen .env-plot {
+          flex: 1 1 auto;
+          min-height: 0;
+          margin-top: 16px;
+        }
+
+        .env-panel:fullscreen .env-chart,
+        .env-panel:-webkit-full-screen .env-chart {
+          height: 100%;
+        }
+
+        .env-grid {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .env-item {
+          flex: 1 1 120px;
+          min-width: 100px;
+        }
+
+        .env-label {
+          font-size: 12px;
+          opacity: .55;
+          letter-spacing: .04em;
+        }
+
+        .env-val {
+          display: flex;
+          align-items: baseline;
+          gap: 3px;
+          margin-top: 2px;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .env-val b {
+          font-size: 26px;
+          font-weight: 650;
+          line-height: 1.1;
+        }
+
+        .env-val em {
+          font-style: normal;
+          font-size: 12px;
+          opacity: .5;
+        }
+
+        .env-plot {
+          position: relative;
+          margin-top: 10px;
+          border-radius: 6px;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        .env-plot:focus-visible {
+          outline: 2px solid var(--color-primary);
+          outline-offset: 2px;
+        }
+
+        .env-chart {
+          display: block;
+          width: 100%;
+          height: 90px;
+          overflow: visible;
+          cursor: crosshair;
+        }
+
+        .env-legend {
+          display: flex;
+          gap: 14px;
+          font-size: 11px;
+          opacity: .6;
+          margin-top: 2px;
+          transition: opacity .12s ease;
+        }
+
+        .env-legend i {
+          display: inline-block;
+          width: 10px;
+          height: 2px;
+          border-radius: 1px;
+          vertical-align: middle;
+          margin-right: 4px;
+        }
+
+        .env-foot {
+          display: flex;
+          justify-content: space-between;
+          font-size: 11px;
+          opacity: .5;
+          margin-top: 4px;
+          transition: opacity .12s ease;
+        }
+
+        /* 提示框就落在这两行小字的位置上，悬停时让它们淡出，
+           否则文字会从提示框两侧露出来，看着像糊在一起 */
+        .env-panel.is-tip-on .env-legend,
+        .env-panel.is-tip-on .env-foot {
+          opacity: 0;
+        }
+
+        .env-empty {
+          font-size: 12px;
+          opacity: .45;
+          padding: 16px 0 12px;
+        }
+
+        /* 十字线与数据点用 HTML 画：SVG 设了 preserveAspectRatio="none"，
+           直接在 SVG 里画圆会被横向拉成椭圆 */
+        .env-cursor {
+          position: absolute;
+          inset: 0;
+          z-index: 2;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity .12s ease;
+        }
+
+        .env-cursor.is-on {
+          opacity: 1;
+        }
+
+        .env-cursor__line {
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 1px;
+          height: 100%;
+          background: var(--color-primary);
+          opacity: .45;
+        }
+
+        .env-cursor__dot {
+          position: absolute;
+          display: none;
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          border: 1.5px solid var(--color-bg-soft);
+          box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+          transform: translate(-50%, -50%);
+        }
+
+        .env-cursor__dot.is-on {
+          display: block;
+        }
+
+        .env-cursor__dot--t {
+          background: #21a5e3;
+        }
+
+        .env-cursor__dot--h {
+          background: #4454F8;
+        }
+
+        .env-cursor__dot--p {
+          background: var(--color-text-secondary);
+        }
+
+        /* 提示框跟随主题：浅色=白底黑字，深色=黑底白字 */
+        .env-tip {
+          position: absolute;
+          z-index: 7;
+          top: 0;
+          left: 0;
+          max-width: min(260px, 100%);
+          padding: 6px 10px;
+          border-radius: var(--radius-md);
+          background: #FFFFFF;
+          color: var(--color-text-primary);
+          border: 1px solid var(--color-border);
+          font-size: 11.5px;
+          line-height: 1.45;
+          box-shadow: 0 4px 14px rgba(0, 0, 0, .10), 0 1px 2px rgba(0, 0, 0, .06);
+          pointer-events: none;
+          opacity: 0;
+          visibility: hidden;
+          transition: opacity .12s ease;
+          will-change: transform;
+          word-break: break-word;
+        }
+
+        .env-tip.is-visible {
+          opacity: 1;
+          visibility: visible;
+        }
+
+        .env-tip__head {
+          display: flex;
+          align-items: baseline;
+          gap: 6px;
+          min-width: 0;
+        }
+
+        .env-tip__time {
+          font-size: 12.5px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+
+        .env-tip__dev {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font-size: 10.5px;
+          font-weight: 600;
+          color: var(--color-text-secondary);
+        }
+
+        .env-tip__row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 1px 9px;
+          margin-top: 1px;
+          color: var(--color-text-body);
+          font-variant-numeric: tabular-nums;
+        }
+
+        .env-tip__row b {
+          color: var(--color-text-primary);
+          font-weight: 700;
+        }
+
+        /* 深色模式：黑底白字（文案颜色交给上面的变量处理） */
+        :root[data-theme="dark"] .env-tip {
+          background: #0C1017;
+          border-color: rgba(255, 255, 255, .14);
+          color: #F2F6FB;
+          box-shadow: 0 6px 20px rgba(0, 0, 0, .55);
+        }
+
+        @media (max-width:480px) {
+          .env-chart {
+            height: 78px;
+          }
+
+          .env-tip {
+            max-width: min(220px, 100%);
+            padding: 6px 8px;
+            font-size: 11px;
+          }
+
+          .env-tip__time {
+            font-size: 12px;
+          }
+        }
+      </style>
+
+      <div class="env-panel">
+        <button class="chart-fs env-fs" id="env-fs" type="button" aria-label="全屏查看曲线" title="全屏查看曲线">
+          <svg class="chart-fs__enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
+          </svg>
+          <svg class="chart-fs__exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" />
+          </svg>
+        </button>
+
+        <div class="env-grid">
+          <div class="env-item">
+            <div class="env-label">温度</div>
+            <div class="env-val"><b id="env-t">--</b><em>°C</em></div>
+          </div>
+          <div class="env-item">
+            <div class="env-label">湿度</div>
+            <div class="env-val"><b id="env-h">--</b><em>%</em></div>
+          </div>
+          <div class="env-item">
+            <div class="env-label">气压</div>
+            <div class="env-val"><b id="env-p">--</b><em>hPa</em></div>
+          </div>
+        </div>
+
+        <div class="env-empty" id="env-empty">今天还没有数据（ESP32 每分钟上报一次）</div>
+
+        <div class="env-plot" id="env-plot" style="display:none" tabindex="0" role="img"
+          aria-label="今日环境曲线，可用左右方向键逐点查看温度、湿度与气压">
+          <svg class="env-chart" id="env-chart" viewBox="0 0 600 120" preserveAspectRatio="none"
+            aria-hidden="true" focusable="false">
+            <path id="env-line-t" fill="none" stroke="#21a5e3" stroke-width="1.6"
+              vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" />
+            <path id="env-line-h" fill="none" stroke="#4454F8" stroke-width="1.4"
+              vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"
+              opacity=".75" />
+            <path id="env-line-p" fill="none" stroke="currentColor" stroke-width="1.2"
+              vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"
+              opacity=".35" />
+          </svg>
+
+          <div class="env-cursor" id="env-cursor" aria-hidden="true">
+            <i class="env-cursor__line" id="env-cursor-line"></i>
+            <i class="env-cursor__dot env-cursor__dot--t" id="env-dot-t"></i>
+            <i class="env-cursor__dot env-cursor__dot--h" id="env-dot-h"></i>
+            <i class="env-cursor__dot env-cursor__dot--p" id="env-dot-p"></i>
+          </div>
+        </div>
+
+        <div class="env-legend" id="env-legend" style="display:none">
+          <span><i style="background:#21a5e3"></i>温度</span>
+          <span><i style="background:#4454F8"></i>湿度</span>
+          <span><i style="background:currentColor;opacity:.35"></i>气压</span>
+        </div>
+
+        <div class="env-foot">
+          <span id="env-updated">--</span>
+          <span id="env-count"></span>
+        </div>
+
+        <div class="env-tip" id="env-tip" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var ENV_URL = '/status/data/env.json';   // 静态快照（https://www.ttwe77.cn/status/data/env.json），不再走 /api/env
+        var POLL_MS = 60000;         // 与 ESP32 上报节奏一致
+        var FETCH_TIMEOUT = 15000;   // 单次请求超时，避免卡死轮询
+        var TIP_HOLD_MS = 3600;      // 触屏点按后提示停留时长
+
+        var VB_W = 600;              // 与 svg viewBox 一致
+        var VB_H = 120;
+
+        var FIELDS = [
+          { key: 't', label: '温度', unit: '°C', digits: 1 },
+          { key: 'h', label: '湿度', unit: '%', digits: 1 },
+          { key: 'p', label: '气压', unit: 'hPa', digits: 1 }
+        ];
+
+        var EMPTY_TEXT = '今天还没有数据（ESP32 每分钟上报一次）';
+
+        function $(id) { return document.getElementById(id); }
+
+        var el = {
+          panel: document.querySelector('.env-panel'),
+          plot: $('env-plot'),
+          legend: $('env-legend'),
+          empty: $('env-empty'),
+          updated: $('env-updated'),
+          count: $('env-count'),
+          tip: $('env-tip'),
+          cursor: $('env-cursor'),
+          cursorLine: $('env-cursor-line'),
+          val: { t: $('env-t'), h: $('env-h'), p: $('env-p') },
+          line: { t: $('env-line-t'), h: $('env-line-h'), p: $('env-line-p') },
+          dot: { t: $('env-dot-t'), h: $('env-dot-h'), p: $('env-dot-p') }
+        };
+
+        // 关键节点缺失就整段跳过，别让一块脚本把整页拖垮
+        if (!el.panel || !el.plot || !el.legend || !el.tip || !el.cursor) return;
+
+        var state = {
+          pts: [],
+          scale: { t: null, h: null, p: null },
+          idx: -1,
+          pinned: false,
+          hideTimer: null,
+          loading: false,
+          seq: 0
+        };
+
+        /* ==================== 数据清洗 ==================== */
+        function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+        function numOrNull(v) {
+          if (isNum(v)) return v;
+          if (typeof v === 'string' && v.trim() !== '') {
+            var n = Number(v);
+            if (isFinite(n)) return n;
+          }
+          return null;
+        }
+
+        function fmtNum(v, digits) {
+          return isNum(v) ? v.toFixed(digits) : '--';
+        }
+
+        var TS_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/;
+
+        /* 按「上报方本地时间」展示，不转访客时区：
+           否则曲线跨时区后会跟「今日」这个说法对不上 */
+        function parseStamp(raw) {
+          if (typeof raw !== 'string') return null;
+          var m = TS_RE.exec(raw.replace(/\s+$/, ''));
+          if (!m) return null;
+          var ms = Date.parse(raw);
+          return {
+            date: m[1] + '-' + m[2] + '-' + m[3],
+            time: m[4] + ':' + m[5] + ':' + (m[6] || '00'),
+            ms: isFinite(ms) ? ms : null
+          };
+        }
+
+        function normalizePoints(env) {
+          var raw = (env && Array.isArray(env.points)) ? env.points : [];
+          var out = [];
+          for (var i = 0; i < raw.length; i++) {
+            var p = raw[i];
+            if (!p || typeof p !== 'object') continue;
+            var t = numOrNull(p.t), h = numOrNull(p.h), pp = numOrNull(p.p);
+            if (t === null && h === null && pp === null) continue;  // 三个都空，等于没上报
+            out.push({
+              t: t,
+              h: h,
+              p: pp,
+              ts: parseStamp(p.ts),
+              device: typeof p.device === 'string' ? p.device : ''
+            });
+          }
+          // 时间戳全都合法才排序；有一半是坏的宁可保持原顺序，别把数据搅乱
+          var timed = out.length > 1 && out.every(function (it) {
+            return it.ts && it.ts.ms !== null;
+          });
+          if (timed) out.sort(function (a, b) { return a.ts.ms - b.ts.ms; });
+          return out;
+        }
+
+        /* ==================== 曲线计算 ==================== */
+        function buildScale(pts, key) {
+          var min = Infinity, max = -Infinity;
+          for (var i = 0; i < pts.length; i++) {
+            var v = pts[i][key];
+            if (!isNum(v)) continue;
+            if (v < min) min = v;
+            if (v > max) max = v;
+          }
+          if (!isFinite(min) || !isFinite(max)) return null;      // 这条线一个有效值都没有
+          if (max - min < 1e-6) { min -= 1; max += 1; }           // 全程一条直线时给点余量
+          return { min: min, max: max };
+        }
+
+        /* 每条曲线按自己的 min/max 归一化 —— 温度 25、气压 1013，
+           放同一个坐标轴里就只剩一条直线了 */
+        function yOf(scale, v) {
+          if (!scale || !isNum(v)) return null;
+          return (VB_H - 8) - ((v - scale.min) / (scale.max - scale.min)) * (VB_H - 20);
+        }
+
+        function buildPath(pts, key, scale) {
+          if (!scale || pts.length < 2) return '';
+          var n = pts.length, d = '';
+          for (var i = 0; i < n; i++) {
+            var v = pts[i][key];
+            if (!isNum(v)) continue;
+            var x = (i / (n - 1)) * VB_W;
+            d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + yOf(scale, v).toFixed(1);
+          }
+          return d;
+        }
+
+        function lastValid(pts, key) {
+          for (var i = pts.length - 1; i >= 0; i--) {
+            if (isNum(pts[i][key])) return pts[i][key];
+          }
+          return null;
+        }
+
+        /* ==================== 渲染 ==================== */
+        function setChartVisible(on) {
+          el.plot.style.display = on ? '' : 'none';
+          el.legend.style.display = on ? '' : 'none';
+          if (!on) {
+            el.cursor.classList.remove('is-on');
+            el.tip.classList.remove('is-visible');
+            el.panel.classList.remove('is-tip-on');
+          }
+        }
+
+        function render(env) {
+          var pts = normalizePoints(env);
+          state.pts = pts;
+          state.scale = { t: null, h: null, p: null };
+          hideTip();
+
+          el.empty.textContent = EMPTY_TEXT;
+          el.empty.style.display = 'none';
+
+          if (!pts.length) {
+            FIELDS.forEach(function (f) { el.val[f.key].textContent = '--'; });
+            el.updated.textContent = '--';
+            el.count.textContent = '';
+            setChartVisible(false);
+            el.empty.style.display = '';
+            return;
+          }
+
+          // 读数取「最后一个有效值」：某次上报只带了部分字段，也不至于整块变 --
+          FIELDS.forEach(function (f) {
+            el.val[f.key].textContent = fmtNum(lastValid(pts, f.key), f.digits);
+          });
+
+          var drawable = false;
+          FIELDS.forEach(function (f) {
+            var s = buildScale(pts, f.key);
+            state.scale[f.key] = s;
+            if (s) drawable = true;
+            el.line[f.key].setAttribute('d', buildPath(pts, f.key, s));
+          });
+
+          var multi = pts.length > 1;
+          setChartVisible(multi && drawable);
+          if (multi && !drawable) {
+            el.empty.textContent = '数据里没有可绘制的数值';
+            el.empty.style.display = '';
+          }
+
+          var last = pts[pts.length - 1];
+          el.updated.textContent = last.ts
+            ? '最后上报 ' + last.ts.date + ' ' + last.ts.time
+            : '最后上报时间未知';
+          el.count.textContent = '今日 ' + pts.length + ' 条';
+        }
+
+        /* ==================== 提示层 ==================== */
+        function fillTip(p) {
+          var tip = el.tip;
+          tip.textContent = '';
+
+          var head = document.createElement('div');
+          head.className = 'env-tip__head';
+
+          var time = document.createElement('span');
+          time.className = 'env-tip__time';
+          time.textContent = p.ts ? p.ts.time : '时间未知';
+          head.appendChild(time);
+
+          if (p.device) {
+            var dev = document.createElement('span');
+            dev.className = 'env-tip__dev';
+            dev.textContent = p.device;
+            head.appendChild(dev);
+          }
+          tip.appendChild(head);
+
+          var row = document.createElement('div');
+          row.className = 'env-tip__row';
+          FIELDS.forEach(function (f) {
+            var cell = document.createElement('span');
+            cell.appendChild(document.createTextNode(f.label + ' '));
+            var b = document.createElement('b');
+            b.textContent = fmtNum(p[f.key], f.digits);
+            cell.appendChild(b);
+            cell.appendChild(document.createTextNode(f.unit));
+            row.appendChild(cell);
+          });
+          tip.appendChild(row);
+        }
+
+        function hideTip() {
+          if (state.hideTimer) {
+            clearTimeout(state.hideTimer);
+            state.hideTimer = null;
+          }
+          state.pinned = false;
+          state.idx = -1;
+          el.tip.classList.remove('is-visible');
+          el.cursor.classList.remove('is-on');
+          el.panel.classList.remove('is-tip-on');
+        }
+
+        function indexFromClientX(clientX) {
+          var n = state.pts.length;
+          if (n < 1) return -1;
+          if (n === 1) return 0;
+          var r = el.plot.getBoundingClientRect();
+          if (!r.width) return -1;
+          var ratio = (clientX - r.left) / r.width;
+          if (!isFinite(ratio)) return -1;
+          var i = Math.round(ratio * (n - 1));
+          return Math.max(0, Math.min(n - 1, i));
+        }
+
+        function showAt(index, clientY, pin) {
+          var pts = state.pts, n = pts.length;
+          if (index < 0 || index >= n) { hideTip(); return; }
+
+          var r = el.plot.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+
+          var x = n > 1 ? (index / (n - 1)) * r.width : 0;
+
+          el.cursorLine.style.height = r.height + 'px';
+          el.cursorLine.style.transform = 'translateX(' + (x - 0.5).toFixed(1) + 'px)';
+
+          var p = pts[index];
+          FIELDS.forEach(function (f) {
+            var dot = el.dot[f.key];
+            if (!dot) return;
+            var y = yOf(state.scale[f.key], p[f.key]);
+            if (y === null) { dot.classList.remove('is-on'); return; }
+            dot.style.left = x.toFixed(1) + 'px';
+            dot.style.top = (y / VB_H * r.height).toFixed(1) + 'px';
+            dot.classList.add('is-on');
+          });
+          el.cursor.classList.add('is-on');
+
+          fillTip(p);
+
+          /* 定位：横向跟随指针并夹在面板内；纵向一律放到曲线区域之外，
+             绝不压住折线图。优先放曲线下方（那两行图例/时间会同时淡出），
+             下方不够就翻到曲线上方，两边都挤不下才退化成夹在图内。 */
+          var pr = el.panel.getBoundingClientRect();
+          var ox = pr.left + el.panel.clientLeft;
+          var oy = pr.top + el.panel.clientTop;
+          var pw = el.panel.clientWidth;
+          var ph = el.panel.clientHeight;
+          var tw = el.tip.offsetWidth;
+          var th = el.tip.offsetHeight;
+
+          var plotTop = r.top - oy;
+          var plotBottom = plotTop + r.height;
+          var TIP_GAP = 8;
+
+          var left = (r.left - ox) + x - tw / 2;
+          left = Math.min(Math.max(left, 0), Math.max(0, pw - tw));
+
+          var top;
+          var below = ph - plotBottom;                      // 曲线下方的可用高度
+          if (below >= th + TIP_GAP) {
+            top = plotBottom + Math.max(TIP_GAP, Math.round((below - th) / 2));
+          } else if (plotTop - TIP_GAP - th >= 0) {
+            top = plotTop - TIP_GAP - th;                   // 曲线上方：宁可压读数也不压曲线
+          } else if (pin) {
+            top = plotTop + 4;                              // 触屏兜底：钉在曲线上沿，躲开手指
+          } else {
+            var cy = plotTop + (isNum(clientY) ? clientY - r.top : r.height / 2);
+            top = cy - th - 12;                             // 最后兜底：放指针上方
+            if (top < plotTop + 2) top = cy + 14;           // 上方放不下就翻到下方
+            top = Math.max(plotTop + 2, Math.min(top, plotBottom - th - 2));
+          }
+          top = Math.min(Math.max(top, 0), Math.max(0, ph - th));
+
+          el.tip.style.transform = 'translate(' + Math.round(left) + 'px,' + Math.round(top) + 'px)';
+          el.tip.classList.add('is-visible');
+          el.panel.classList.add('is-tip-on');
+        }
+
+        /* ==================== 交互 ==================== */
+        var rafId = 0, lastX = 0, lastY = 0;
+        var keyNav = false;
+
+        var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+
+        el.plot.addEventListener('pointermove', function (ev) {
+          if (ev.pointerType === 'touch') return;    // 触屏拖动交给滚动
+          keyNav = false;
+          lastX = ev.clientX;
+          lastY = ev.clientY;
+          if (rafId) return;
+          rafId = raf(function () {
+            rafId = 0;
+            if (state.pinned) return;
+            var i = indexFromClientX(lastX);
+            if (i < 0) return;
+            state.idx = i;
+            showAt(i, lastY, false);
+          });
+        });
+
+        el.plot.addEventListener('pointerleave', function (ev) {
+          if (ev.pointerType === 'touch' || state.pinned || keyNav) return;
+          hideTip();
+        });
+
+        // 触屏：抬手才算一次点按，滚动时会收到 pointercancel，不会闪一下
+        el.plot.addEventListener('pointerup', function (ev) {
+          if (ev.pointerType !== 'touch') return;
+          var i = indexFromClientX(ev.clientX);
+          if (i < 0) return;
+          state.pinned = true;
+          state.idx = i;
+          showAt(i, null, true);
+          if (state.hideTimer) clearTimeout(state.hideTimer);
+          state.hideTimer = setTimeout(hideTip, TIP_HOLD_MS);
+        });
+
+        el.plot.addEventListener('pointercancel', function () {
+          if (state.pinned) hideTip();
+        });
+
+        // 点别处收起（捕获阶段，先于图表自身逻辑）
+        document.addEventListener('pointerdown', function (ev) {
+          if (state.idx < 0) return;
+          if (el.plot.contains(ev.target)) return;
+          hideTip();
+        }, true);
+
+        // 触屏滚动时收起，别让提示框跟着页面乱飘
+        window.addEventListener('scroll', function () {
+          if (state.pinned && state.idx >= 0) hideTip();
+        }, { passive: true });
+
+        var resizeTimer = null;
+        window.addEventListener('resize', function () {
+          if (resizeTimer) clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(function () {
+            if (state.idx >= 0) hideTip();       // 尺寸变了就重新来，避免错位
+          }, 120);
+        });
+
+        /* 键盘也能逐点看 */
+        el.plot.addEventListener('focus', function () {
+          if (state.idx >= 0) return;            // 鼠标刚点过就别抢
+          var n = state.pts.length;
+          if (n < 2) return;
+          keyNav = true;
+          state.idx = n - 1;
+          showAt(n - 1, null, true);
+        });
+
+        el.plot.addEventListener('blur', function () {
+          keyNav = false;
+          hideTip();
+        });
+
+        el.plot.addEventListener('keydown', function (ev) {
+          var n = state.pts.length;
+          if (n < 2) return;
+          var cur = state.idx < 0 ? n - 1 : state.idx;
+          var next;
+          if (ev.key === 'ArrowRight') next = Math.min(n - 1, cur + 1);
+          else if (ev.key === 'ArrowLeft') next = Math.max(0, cur - 1);
+          else if (ev.key === 'Home') next = 0;
+          else if (ev.key === 'End') next = n - 1;
+          else if (ev.key === 'Escape') { hideTip(); return; }
+          else return;
+          ev.preventDefault();
+          keyNav = true;
+          state.idx = next;
+          showAt(next, null, true);
+        });
+
+        /* 折线图全屏：只把这块面板放大，退出后照常轮询刷新 */
+        (function () {
+          var btn = $('env-fs');
+          if (!btn) return;
+          var doc = document;
+          if (!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled)) {
+            btn.hidden = true;
+            return;
+          }
+
+          function current() {
+            return doc.fullscreenElement || doc.webkitFullscreenElement || null;
+          }
+
+          btn.addEventListener('click', function () {
+            if (current() === el.panel) {
+              (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
+              return;
+            }
+            var req = el.panel.requestFullscreen || el.panel.webkitRequestFullscreen;
+            if (!req) return;
+            var p = req.call(el.panel);
+            if (p && p.catch) p.catch(function () { });
+          });
+
+          ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (name) {
+            doc.addEventListener(name, function () {
+              var on = current() === el.panel;
+              btn.classList.toggle('is-on', on);
+              var label = on ? '退出全屏' : '全屏查看曲线';
+              btn.setAttribute('aria-label', label);
+              btn.setAttribute('title', label);
+              hideTip();
+            });
+          });
+        })();
+
+        /* ==================== 拉数据 ==================== */
+        function load() {
+          if (state.loading) return;
+          state.loading = true;
+
+          var seq = ++state.seq;
+          var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+          var timer = setTimeout(function () {
+            if (ctrl) { try { ctrl.abort(); } catch (e) { } }
+          }, FETCH_TIMEOUT);
+
+          fetch(ENV_URL + '?_=' + Date.now(), {
+            cache: 'no-store',
+            signal: ctrl ? ctrl.signal : undefined
+          })
+            .then(function (r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.json();
+            })
+            .then(function (j) {
+              if (seq !== state.seq) return;
+              if (!j || j.ok === false) throw new Error('接口返回异常');
+              try {
+                // env.json 直接是 {date, points}；兼容旧的 {ok, env:{date, points}} 外壳
+                render(j.env || j);        // 数据再畸形也只影响这一块
+              } catch (e) { }
+            })
+            .catch(function () {
+              if (seq !== state.seq) return;
+              // 失败时保留上一次的数据，别把页面清空
+              if (!state.pts.length) {
+                el.empty.textContent = '环境数据加载失败，稍后自动重试';
+                el.empty.style.display = '';
+                el.count.textContent = '';
+              } else {
+                el.count.textContent = '刷新失败，暂显示上次数据';
+              }
+            })
+            .then(function () {
+              clearTimeout(timer);
+              if (seq === state.seq) state.loading = false;
+            });
+        }
+
+        load();
+        setInterval(function () {
+          if (!document.hidden) load();
+        }, POLL_MS);
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) load();
+        });
+      })();
+    </script>
+
+    <section>
       <h2 class="section-title">输入热力图<span class="section-title__sub">INPUT HEATMAP</span></h2>
 
       <div class="heatmap-panel" id="heatmap-panel">
@@ -1164,7 +2075,7 @@
               <!-- 滚轮 / 中键 -->
               <rect data-mouse="3" class="mouse-region" x="82.5" y="22" width="15" height="30" rx="7.5" />
 
-              <!-- 侧键（上 X2 / 下 X1） -->
+              <!-- 侧键（上 前进 / 下 后退） -->
               <rect data-mouse="5" class="mouse-region" x="33" y="104" width="9" height="26" rx="4.5" />
               <rect data-mouse="4" class="mouse-region" x="33" y="136" width="9" height="26" rx="4.5" />
 
@@ -1181,8 +2092,8 @@
               <line class="mouse-split" x1="90" y1="52" x2="90" y2="88" opacity=".35" />
               <text class="mouse-mid-label" x="90" y="104" text-anchor="middle">中键 <tspan id="m-mid-count">--</tspan></text>
 
-              <text class="mouse-side-label" x="49" y="120">X2</text>
-              <text class="mouse-side-label" x="49" y="152">X1</text>
+              <text class="mouse-side-label" x="49" y="120">前进</text>
+              <text class="mouse-side-label" x="49" y="152">后退</text>
             </svg>
           </div>
         </div>
@@ -1203,12 +2114,8 @@
         <b id="server-updated">--</b>
         <span class="foot__ago" id="server-ago"></span>
       </div>
-      <div class="foot__row">
-        <span>浏览器最后更新：</span>
-        <b id="client-updated">--</b>
-        <span class="foot__ago" id="client-ago"></span>
-      </div>
       <span class="foot__hint">每 10 秒自动刷新</span>
+      <a class="foot__more" href="/status/history.html">历史传感器数据 →</a>
       <!-- 备案号 -->
       <div class="foot__beian">
         <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
@@ -1260,7 +2167,6 @@
       }
 
       var lastServerMs = null;     // 服务端最后更新（来自 JSON）
-      var lastClientMs = null;     // 客户端最后更新（本地拉取成功时间）
 
       /* 统一设置状态点 + 状态文字 */
       function setStatus(key, textOverride) {
@@ -1368,7 +2274,6 @@
 
       function tick() {
         $('server-ago').textContent = agoText(lastServerMs);
-        $('client-ago').textContent = agoText(lastClientMs);
       }
 
       function refresh() {
@@ -1379,8 +2284,6 @@
             return r.json();
           })
           .then(function (data) {
-            lastClientMs = Date.now();
-            $('client-updated').textContent = fmtTime(new Date(lastClientMs));
             render(data);
           })
           .catch(function (e) {
@@ -1527,9 +2430,35 @@
         1: { label: '鼠标左键', labelEl: 'm-left-label', countEl: 'm-left-count' },
         2: { label: '鼠标右键', labelEl: 'm-right-label', countEl: 'm-right-count' },
         3: { label: '鼠标中键', countEl: 'm-mid-count' },
-        4: { label: '侧键 X1' },
-        5: { label: '侧键 X2' }
+        4: { label: '后退' },
+        5: { label: '前进' }
       };
+
+      /* ---------- Fn 层映射 ----------
+         实测（tools/fn_key_probe.py diff）：Fn 自己是纯固件键，系统完全收不到；
+         Fn+F1..F12 由键盘固件直接翻译成 Windows 标准媒体键/启动键，报文特征为
+         无扫描码（make=0）+ 只有 VKey，ClickPulse 落库形态即 0x18000|VKey。
+         所以 Fn 键的热度 = 这 12 个键码的次数之和。 */
+      var FN_LAYER = [
+        { code: 0x180B6, comb: 'Fn+F1', name: '资源管理器' },
+        { code: 0x180AC, comb: 'Fn+F2', name: '浏览器主页' },
+        { code: 0x180B4, comb: 'Fn+F3', name: '邮件' },
+        { code: 0x180B7, comb: 'Fn+F4', name: '计算器' },
+        { code: 0x180B5, comb: 'Fn+F5', name: '默认音乐播放器' },
+        { code: 0x180B2, comb: 'Fn+F6', name: '停止' },
+        { code: 0x180B1, comb: 'Fn+F7', name: '上一曲' },
+        { code: 0x180B3, comb: 'Fn+F8', name: '播放/暂停' },
+        { code: 0x180B0, comb: 'Fn+F9', name: '下一曲' },
+        { code: 0x180AD, comb: 'Fn+F10', name: '静音' },
+        { code: 0x180AE, comb: 'Fn+F11', name: '音量-' },
+        { code: 0x180AF, comb: 'Fn+F12', name: '音量+' }
+      ];
+      // 12 个 Fn 组合键码在键盘图上都没有独立按键，全部按“已映射”结算。
+      // 若以后把其中某个（比如音量三键）加回布局，就往这里登记它的 code，
+      // 否则会既进 Fn 汇总、又在“未映射”里重复扣一次。
+      var FN_ON_LAYOUT = {};
+      var FN_BY_CODE = {};
+      var FN_TOTAL = 0;
 
       function K(label, x, w, name, h) {
         return {
@@ -1548,8 +2477,7 @@
           K('F1', 2, 1), K('F2', 3, 1), K('F3', 4, 1), K('F4', 5, 1),
           K('F5', 6.25, 1), K('F6', 7.25, 1), K('F7', 8.25, 1), K('F8', 9.25, 1),
           K('F9', 10.5, 1), K('F10', 11.5, 1), K('F11', 12.5, 1), K('F12', 13.5, 1),
-          K('PrtSc', 15.35, 1, 'PrintScreen'), K('ScrLk', 16.35, 1, 'ScrollLock'), K('Pause', 17.35, 1),
-          K('静音', 18.7, 1.32, 'Mute'), K('音量-', 20.02, 1.33, 'Volume Down'), K('音量+', 21.35, 1.35, 'Volume Up')
+          K('PrtSc', 15.35, 1, 'PrintScreen'), K('ScrLk', 16.35, 1, 'ScrollLock'), K('Pause', 17.35, 1)
         ],
         [
           K('`', 0, 1),
@@ -1592,7 +2520,7 @@
         [
           K('Ctrl', 0, 1.25, 'Left Ctrl'), K('Win', 1.25, 1.25, 'Left Win'),
           K('Alt', 2.5, 1.25, 'Left Alt'), K('Space', 3.75, 6.25),
-          K('Alt', 10, 1.25, 'Right Alt'), K('Win', 11.25, 1.25, 'Right Win'),
+          K('Alt', 10, 1.25, 'Right Alt'), K('Fn', 11.25, 1.25, 'Fn'),
           K('Menu', 12.5, 1.25), K('Ctrl', 13.75, 1.25, 'Right Ctrl'),
           K('←', 15.35, 1, 'Left'), K('↓', 16.35, 1, 'Down'), K('→', 17.35, 1, 'Right'),
           K('0', 18.7, 2, 'NumPad 0'), K('.', 20.7, 1, 'NumPad .')
@@ -1650,7 +2578,7 @@
       function fitFont(label, wUnits) {
         var maxW = wUnits * U - 1.8;
         if (/[^\x00-\x7F]/.test(label)) {
-          // 中文标签按 1em 估算，避免“音量-/音量+”贴边
+          // 中文标签按 1em 估算，避免多字标签贴边
           var cf = 2.6;
           var cw = label.length * cf * 0.95;
           if (cw > maxW) cf *= maxW / cw;
@@ -1748,18 +2676,10 @@
 
         var left = MOUSE_TOTALS[1] || 0;
         var leftPct = TOTALS.mouse ? (left / TOTALS.mouse * 100).toFixed(1) : '0.0';
-        $('heat-cap-mouse').innerHTML = '左键 <b>' + num(left) + '</b> 次（' + leftPct + '%）· 右键 <b>' +
-          num(MOUSE_TOTALS[2]) + '</b> · 中键 <b>' + num(MOUSE_TOTALS[3]) + '</b> · 侧键 <b>X1 ' +
-          num(MOUSE_TOTALS[4]) + ' · X2 ' + num(MOUSE_TOTALS[5]) + '</b>';
+        $('heat-cap-mouse').innerHTML = '左键 <b>' + num(left) + '</b> 次（' + leftPct + '%）';
 
-        var mappedSum = 0;
-        Object.keys(KEY_SET).forEach(function (name) {
-          mappedSum += KB_TOTALS[name] || 0;
-        });
-        var unmapped = Math.max(0, TOTALS.keyboard - mappedSum);
         var exported = source && source.exported_at ? source.exported_at.replace('T', ' ').slice(0, 16) : '';
-        $('heat-cap-src').textContent =
-          (exported ? 'ClickPulse 导出 ' + exported + ' · ' : '') + '未映射键码 ' + num(unmapped) + ' 次';
+        $('heat-cap-src').textContent = exported ? '导出于 ' + exported : '';
 
         $('heat-kbd-total').textContent = num(TOTALS.keyboard);
         $('heat-mouse-total').textContent = num(TOTALS.mouse);
@@ -1797,6 +2717,33 @@
         s.textContent = line;
         tip.appendChild(b);
         tip.appendChild(s);
+
+        // Fn 是个派生键：固件不发 Fn 本身，只能列出它触发了哪些键
+        if (inKbd && key === 'Fn') {
+          var rows = FN_LAYER.map(function (it) {
+            return { comb: it.comb, name: it.name, v: FN_BY_CODE[it.code] || 0 };
+          }).filter(function (r) {
+            return r.v > 0;
+          }).sort(function (a2, b2) {
+            return b2.v - a2.v;
+          });
+
+          rows.slice(0, 12).forEach(function (r) {
+            var t = document.createElement('span');
+            t.textContent = r.comb + ' ' + r.name + ' ' + num(r.v);
+            tip.appendChild(t);
+          });
+          if (rows.length > 12) {
+            var more = document.createElement('span');
+            more.textContent = '…另 ' + (rows.length - 12) + ' 个组合键';
+            tip.appendChild(more);
+          }
+          if (!rows.length) {
+            var none = document.createElement('span');
+            none.textContent = '固件不发 Fn 本身，暂无组合键记录';
+            tip.appendChild(none);
+          }
+        }
 
         var pr = panel.getBoundingClientRect();
         var half = Math.min(tip.offsetWidth / 2 + 6, pr.width / 2);
@@ -1836,7 +2783,9 @@
 
       /* ---------- 数据 ---------- */
       function applyData(data) {
-        var kb = {}, mouse = {}, maxVal = 0;
+        var kb = {}, mouse = {}, fnByCode = {}, fnTotal = 0, maxVal = 0;
+        var fnIndex = {};
+        FN_LAYER.forEach(function (it) { fnIndex[it.code] = it; });
 
         (data.totals || []).forEach(function (item) {
           if (item.device === 'mouse') {
@@ -1846,12 +2795,21 @@
             var name = item.key || ('code_' + item.code);
             kb[name] = (kb[name] || 0) + item.total;
             TOTALS.keyboard += item.total;
+            if (fnIndex[item.code]) {
+              fnByCode[item.code] = (fnByCode[item.code] || 0) + item.total;
+              fnTotal += item.total;
+            }
           }
           if (item.total > maxVal) maxVal = item.total;
         });
 
+        // Fn 是派生键：固件不会把 Fn 本身发给系统，只能用它触发的 12 个键码求和
+        if (fnTotal) kb['Fn'] = fnTotal;
+
         KB_TOTALS = kb;
         MOUSE_TOTALS = mouse;
+        FN_BY_CODE = fnByCode;
+        FN_TOTAL = fnTotal;
         SCALE_MAX = Math.min(HEAT_MAX, maxVal || 1);
 
         paint();
