@@ -61,5 +61,12 @@
   "url": "./app/passwd/",
   "icon": "<svg width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='11' width='18' height='11' rx='2' ry='2'></rect><path d='M7 11V7a5 5 0 0 1 10 0v4'></path></svg>",
   "tags": ["安全", "密码", "前端"]
+},
+{
+  "name": "蔚蓝档案标题生成器",
+  "desc": "输入两段文字，即刻生成蔚蓝档案风格的标题 Logo，支持透明背景与光环位置微调，可保存或复制图片。",
+  "url": "./app/bluearchive-logo/",
+  "icon": "<svg width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7V4h16v3'></path><path d='M9 20h6'></path><path d='M12 4v16'></path></svg>",
+  "tags": ["设计", "Logo", "蔚蓝档案"]
 }
 ]
