@@ -419,6 +419,11 @@
     .pager__track {
       height: 100%;
       transition: transform var(--page-duration) var(--page-ease);
+      /* 只在滑动过程中提升为合成层；静止时必须释放，否则整页文字会被当成
+         一张位图按非整数像素偏移，看起来发虚（详见 ttwe77.html 同名规则） */
+    }
+
+    .pager__track.is-sliding {
       will-change: transform;
     }
 
@@ -5296,9 +5301,11 @@
         current = target;
         locked = true;
 
-        // 用位移百分比：轨道高度 = 视口高度，-100% 即一页
+        // 用整数像素位移：视口高度常常是小数，-100% 会算出半像素偏移，文字会被重采样发虚
+        var pageH = pages[0].offsetHeight || Math.round(pages[0].getBoundingClientRect().height);
         track.style.transition = reduceMotion ? 'none' : '';
-        track.style.transform = 'translate3d(0,' + (-current * 100) + '%,0)';
+        track.classList.add('is-sliding');
+        track.style.transform = 'translate3d(0,' + (-current * pageH) + 'px,0)';
 
         // 重置新页面的内部滚动位置
         pages[current].scrollTop = 0;
@@ -5314,6 +5321,8 @@
         clearTimeout(lockTimer);
         lockTimer = setTimeout(function () {
           locked = false;
+          // 滑完释放合成层，静止页面按原生方式重绘（文字清晰）
+          track.classList.remove('is-sliding');
         }, DURATION + 80);
       }
 
@@ -5482,6 +5491,13 @@
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
           pages.forEach(function (p) { p.scrollTop = 0; });
+          // 视口高度变了，重新按整数像素对齐，别留下半像素偏移
+          var h = pages[0].offsetHeight;
+          if (h) {
+            track.style.transition = 'none';
+            track.style.transform = 'translate3d(0,' + (-current * h) + 'px,0)';
+            requestAnimationFrame(function () { track.style.transition = ''; });
+          }
         }, 150);
       });
 
