@@ -1,9 +1,11 @@
-# 蔚蓝档案风格 UI 设计系统
+# 蔚蓝档案风格 UI 设计参考文档
 
-> 版本：v2.2
+> 版本：v2.3
 > 类型：通用设计系统参考 / 可复用组件库规范
 > 适用范围：所有采用"清新蓝白 + 扁平卡片 + 锐利倾斜"风格的前端项目
 > 参考来源：《蔚蓝档案》游戏 UI、社区复刻项目、本项目实际工程实践
+
+> **v2.3 更新要点**：按钮 `.btn` 的圆角单独收紧为 `5px`（3.1，不动 `--radius-lg` 令牌，令牌仍为 `12px`）；**新增 5.1「文字发虚的四个坑」**——常驻 `will-change: transform`、百分比位移算出半像素（`-2476.8px`）、`animation-fill-mode: both` 不释放图层、小数行高（`24.03px`），同步修正 5.1 核心实现、6.2 翻页参数、6.3 动效原则（新增第 6、7 条）与第十节实现检查清单；强调使用滚动条美化；**`--color-warning` 由 `#FFD84D` 改为 `#FFD340`**（2.1 令牌表 + 2.8 深色 `:root` 同步，4.12 红黄绿灯的黄点为装饰色故保留旧值）；**新增 5.5「重点文字高亮（渐变下半划线）」**——用 `linear-gradient(180deg, transparent 62%, 高亮色 62%)` 硬切给关键句划一道荧光笔，默认 `--color-warning`、可换 `--color-primary-light`；**新增 2.8.3「深色下禁用 `--color-primary`」**——深色作用域内的组件样式一律不得引用 `--color-primary`，铺面改 `--color-primary-surface`，正文 / 链接 / 强调字改用新增的文字令牌（`--color-text-link` `#60A5FA`、`--color-text-link-underline` `#4879B5`、`--color-text-emphasis` `#8FD8FF`、`--color-text-icon` `#AFC4DD`，取值对齐 `tools/genblog/sample.html` 的深色实现），并同步收窄 2.8.1 亮度表、深色适配清单与第十节深色检查清单
 
 > **v2.2 更新要点**：把"主题切换"从一句话补成可落地规范——新增**深色 / 浅色切换过渡动画**的完整实现、时序与验收（6.4 重写），新增**SVG 图标规范 + 本项目图标清单**（3.10），重写**主题切换按钮**的成对图标写法（4.10），新增**深色亮度红线与大面积色块压暗令牌**（2.8.1）、**媒体遮罩组件**（4.19）；明确深色下"小面积可亮、大面积必须压暗"的分工，并把头像压暗规则（`.sidebar-avatar img` 的 `brightness(.78) saturate(.88)`）写成硬性要求。
 
@@ -58,7 +60,7 @@
 | `--color-text-secondary` | `#737373` | 次级文字             |
 | `--color-text-disabled`  | `#A3A3A3` | 禁用文字             |
 
-#### 品牌主色（推荐青蓝系）
+#### 主题色（推荐青蓝系）
 
 | 变量                     | 推荐值    | 用途                     |
 | ------------------------ | --------- | ------------------------ |
@@ -87,7 +89,7 @@
 | ----------------- | --------- | ------------ |
 | `--color-danger`  | `#F21B28` | 错误、警告   |
 | `--color-success` | `#169B5B` | 成功状态     |
-| `--color-warning` | `#FFD84D` | 星级、稀有度 |
+| `--color-warning` | `#FFD340` | 星级、稀有度 |
 
 #### 半透明叠加（语义色）
 
@@ -194,9 +196,11 @@
 | --------------- | -------- | ------------------------ |
 | `--radius-sm`   | `4px`    | 标签、小徽章             |
 | `--radius-md`   | `8px`    | 次级按钮、缩略图、面板   |
-| `--radius-lg`   | `12px`   | 卡片、主按钮、弹窗内模块 |
+| `--radius-lg`   | `12px`   | 卡片、弹窗内模块（按钮除外，见 3.1） |
 | `--radius-xl`   | `16px`   | 弹窗外框、大面板         |
 | `--radius-full` | `9999px` | 头像、状态点、Toast      |
+
+> `--radius-lg` 在 v2.3 保持 `12px` 不变。唯一的例外是**按钮 `.btn`**：圆角单独写死 `5px`（见 3.1），不跟随令牌。
 
 ### 2.5 阴影令牌
 
@@ -271,19 +275,29 @@
   /* 功能色也要提亮，暗底上原色会"糊" */
   --color-danger:  #FF6B75;
   --color-success: #4ED08A;
-  --color-warning: #FFD84D;
+  --color-warning: #FFD340;
 
   /* 投影换黑底，去掉彩色发光 */
   --shadow-card:       0 2px 8px rgba(0, 0, 0, .38);
   --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, .5);
 
-  /* ===== 深色专用：大面积色块压暗变体 =====
-     上面的 --color-primary (#4FB8F0) 只允许用于小面积文字 / 图标 / 描边。
-     任何"铺满一片"的主色都必须换成下面这组暗一档的表面色。 */
-  --color-primary-surface:        #2277A5;  /* 主按钮底、大片色块 */
+  /* ===== 深色专用：主色变体 =====
+     硬规则：深色下组件样式一律禁止引用 --color-primary。
+     上面的定义只为兼容 rgba() 混色保留，不再是任何可见元素的颜色来源。
+     原来写 --color-primary 的地方：
+       铺面 / 背景 / 描边 → --color-primary-surface 及 hover / active
+       正文 / 链接 / 强调字 → --color-text-* / --color-text-link / --color-text-emphasis
+     完整替换表见 2.8.3。 */
+  --color-primary-surface:        #2277A5;  /* 主按钮底、大片色块、主色描边 */
   --color-primary-surface-hover:  #2E8CBD;
   --color-primary-surface-active: #1C6087;
   --color-primary-muted:          #3992C4;  /* 渐变标题起笔色，不要用 #4FB8F0 */
+
+  /* 文字专用：不再从主色派生（取自 tools/genblog/sample.html 的深色实现） */
+  --color-text-link:           #60A5FA;  /* 正文链接 */
+  --color-text-link-underline: #4879B5;  /* 链接下划线 */
+  --color-text-emphasis:       #8FD8FF;  /* strong / chip / 1–2 字强调 */
+  --color-text-icon:           #AFC4DD;  /* 功能性图标 / 描边默认色 */
 
   /* 图片 / 封面 / 立绘的遮罩色，配合 4.19 使用 */
   --overlay-media:        rgba(0, 0, 0, .42);
@@ -302,7 +316,7 @@
 | 次级块 / 输入区 | 中块 | ≤ 24% | `#232B3A` | 用主色铺底 |
 | 主按钮 / 大面积主色 | 中块 | ≤ 48% | `--color-primary-surface` `#2277A5` | `#4FB8F0` 直接铺底（手电筒） |
 | 渐变大标题 | 小面积但高对比 | ≤ 63% | `#3992C4 → #64B2DC` | 从 `#4FB8F0` 起笔 |
-| 图标 / 链接 / 1–2 字强调 | 小面积 | 可到 65% | `#4FB8F0` / `#7ACDFF` | 加 `text-shadow` 发光 |
+| 图标 / 链接 / 1–2 字强调 | 小面积 | 可到 65% | `--color-text-link` `#60A5FA` / `--color-text-emphasis` `#8FD8FF` | 直接引用 `--color-primary`；加 `text-shadow` 发光 |
 | 图片 / 头像 / 封面 | 任意 | 滤镜 `brightness` ≤ 0.82 | `brightness(.78) saturate(.88)` | 原图直出 |
 | 投影 | — | — | `rgba(0,0,0,.38–.5)` | 彩色发光 `rgba(主色,.25)` |
 
@@ -314,7 +328,7 @@
 2. **暗底上不要用纯白文字**——`#EAF2FA` 比 `#FFF` 柔和，长时间看不发毛边
 3. **宁可暗一档，不要亮一分**——暗了还能加对比，亮了只能重做
 
-> 反例：`--color-primary` 在深色下被提到 `#4FB8F0` 是为了让**文字和图标**在暗底上够清晰，不是让你拿它去铺按钮底。index.html 里 `.btn--primary` 在深色下被单独压到 `#2277a5`，就是这个道理。
+> 反例：`--color-primary` 在深色下被提到 `#4FB8F0`，**不是**给组件用的——深色下它被整体禁用（见 2.8.3）。铺面用 `--color-primary-surface`，文字和链接用 `--color-text-link` / `--color-text-emphasis`。index.html 里 `.btn--primary` 在深色下被单独压到 `#2277a5`，就是这个道理。
 
 为了让组件可以"无脑"引用 surface，浅色下给它一个回落到主色的默认值：
 
@@ -386,10 +400,38 @@
 | 单色 Logo | 深色 Logo 在暗底消失 | `filter: invert(1) hue-rotate(180deg) brightness(1.2)` 反色后再转回原色相 |
 | 头像 / 图片 | 亮图在暗底突兀 | `filter: brightness(.78) saturate(.88)` 压暗（见 2.8.2） |
 | 大面积主色 | 主色铺底的按钮 / 色块像手电筒 | 换 `--color-primary-surface`（`#2277A5`），别用 `--color-primary` |
+| 组件里直接引用 `--color-primary` | 深色下按钮底、链接、图标全变成亮青 `#4FB8F0` | 一律禁引用，按 2.8.3 的替换表改掉 |
 | 渐变标题 | 亮青渐变在暗底发光 | 起笔色压到 `#3992C4`，终点不超过 `#64B2DC` |
 | 图片遮罩缺失 | 缩略图 / 立绘 / 封面亮得"跳出来" | 叠 `rgba(0,0,0,.42–.65)` 遮罩或滤镜，见 4.19 |
 
 > **判断标准**：把页面切到深色，只做"能看清"是不够的——所有发光、所有纯白、所有纯黑文字都该被重新审一遍。刺眼比看不清更常见。
+
+#### 2.8.3 深色下禁用 `--color-primary`
+
+> **硬规则**：`:root[data-theme="dark"]` 作用域内的组件样式**一律禁止引用 `--color-primary`**。它在深色令牌块里保留定义，仅为兼容 `rgba()` 混色与旧代码，不再是任何可见元素的颜色来源；凡是原来写 `--color-primary` 的地方，全部按下表替换。
+
+| 原用法 | 深色替换 | 取值 / 说明 |
+| --- | --- | --- |
+| 按钮底、色块、胶囊底、进度填充等"面" | `--color-primary-surface` / `-hover` / `-active` | `#2277A5` / `#2E8CBD` / `#1C6087`，见 2.8.1 |
+| 正文、次要说明 | `--color-text-body` / `--color-text-secondary` | `#C6D2E0` / `#93A3B8` |
+| 正文链接 | `--color-text-link`，下划线用 `--color-text-link-underline` | `#60A5FA` + `#4879B5` |
+| `strong` / chip / 1–2 字强调 | `--color-text-emphasis` | `#8FD8FF` |
+| 功能性图标 / 描边 | `--color-text-icon`；确需"主色感"时用 `--color-primary-surface` | `#AFC4DD` |
+| 渐变大标题 | `--color-primary-muted` | 起笔 `#3992C4`，见 2.8.1 |
+
+> 文字这一列的取值全部来自 **`tools/genblog/sample.html` 的深色分支**（`.article-body a:not(.chip)` → `#60a5fa`、`strong` / `.chip` → `#8FD8FF`、`.icon-btn` → `#AFC4DD`），不是新造的色值；正文 / 次要文字沿用 2.8 已有的 `--color-text-*`。
+
+```css
+/* 错：深色下把主色写进组件 */
+:root[data-theme="dark"] .btn--primary   { background: var(--color-primary); }
+:root[data-theme="dark"] .article-body a { color: var(--color-primary); }
+
+/* 对：面用 surface，文字用文字令牌 */
+:root[data-theme="dark"] .btn--primary   { background: var(--color-primary-surface); }
+:root[data-theme="dark"] .article-body a { color: var(--color-text-link); }
+```
+
+> 参考实现备注：`tools/genblog/parts/style.css` 是 `sample.html` 的切分产物，深色链接配色只写在头部「深色模式适配」一处（`#60A5FA` + `#4879B5` 下划线）。曾经在文件末尾追加过一条 `color: #2b51ff` 的同选择器覆盖（注释误写为"普通链接改为黄色"），在 `#12161F` 上只有约 3.3:1、达不到正文 4.5:1，已删除。**不要再补同类末端覆盖**，改配色只改那一处。
 
 ### 2.9 背景氛围层
 
@@ -452,7 +494,8 @@ body::after {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: var(--radius-lg);
+  /* v2.3：按钮圆角单独收紧为 5px，不跟随 --radius-lg（12px），边角更锐利 */
+  border-radius: 5px;
   font-weight: 700;
   letter-spacing: .3px;
   white-space: nowrap;
@@ -498,6 +541,7 @@ body::after {
    }
    ```
 3. **移动端可收敛倾斜角**：`@media (max-width: 480px) { --btn-skew: -6deg; }`
+4. **按钮圆角写死 `5px`**（v2.3）：不要改成 `var(--radius-lg)`——`--radius-lg` 是 `12px`，给卡片 / 面板用的；按钮单独收紧到 `5px` 更贴合游戏原作的锐利边角。
 
 ### 3.2 卡片（Card）
 
@@ -1370,7 +1414,7 @@ function sync() {
 
 > 语法高亮色（Pygments 之类）必须**按深色底调校**，不能直接搬浅色主题的色值——浅色主题里的深蓝注释放到 `#22344C` 上等于隐形。约定俗成：注释偏灰蓝斜体、关键字偏紫、字符串偏绿、数字偏橙。
 
-### 4.13 滚动条美化
+### 4.13 滚动条美化（强烈建议）
 
 内容区（非整页分页的页面）建议美化滚动条，用令牌管理，深色下换色：
 
@@ -1711,6 +1755,11 @@ input, textarea, [contenteditable="true"] { cursor: auto; }
 .pager__track {
   height: 100%;
   transition: transform var(--duration-page) var(--ease-in-out);
+  /* 不要在这里写 will-change: transform —— 见下方「文字发虚的四个坑」 */
+}
+/* 只在滑动期间借合成层，滑完由 JS 摘掉 */
+.pager__track.is-sliding {
+  will-change: transform;
 }
 .page {
   height: 100%;
@@ -1739,6 +1788,60 @@ input, textarea, [contenteditable="true"] { cursor: auto; }
 - 动画期间 `locked = true`（约 620ms）
 - 滚轮额外加 900ms 冷却
 - 详情视图（手机端推入式）激活时禁用整页翻页
+
+#### 文字发虚的四个坑（必看）
+
+整页分页靠 `transform` 整体平移轨道。只要轨道上有**常驻**的 `will-change: transform`，或者位移值不是**整像素**，浏览器就会把整页当成一张位图去移动、重采样，而且静止之后不会重绘——表现是「文字有点糊、有点软，但又不至于看不清」。**字号越小越明显**（14px 的问题行、13.5px 的正文），100% 缩放下可能完全看不出来，**125% / 150% 缩放下最容易翻车**（视口高度带小数，例如 619.2px）。
+
+| # | 坑 | 为什么发虚 | 修法 |
+| --- | --- | --- | --- |
+| 1 | `.pager__track` 常驻 `will-change: transform` | 轨道一直是合成层，整页被提前栅格化成位图，静止后也不重新光栅化；所有页一起糊 | 只在滑动期间加 `.is-sliding { will-change: transform }`，`transitionend` 或 `DURATION + 80ms` 定时器里移除 |
+| 2 | 位移用百分比：`translate3d(0, -N * 100%, 0)` | 视口高度常是小数（125% 缩放时 619.2px），`-400%` 算出 `-2476.8px`，整页落在 0.8 像素上 | 改用**整数像素**：`-current * pages[0].offsetHeight`；`resize` 后按新页高重新对齐当前页 |
+| 3 | 条目入场动画 `animation-fill-mode: both` / `forwards` + `translate` | 动画播完后 `translate` 仍归动画管，卡片图层不释放，等于给每个卡片常驻 `will-change`，嵌在小数位移的轨道里被二次重采样 | 结束态与默认态一致时一律用 `backwards`：延迟期间照样隐藏，播完立刻释放 |
+| 4 | 小数行高：`13.5px × 1.78 = 24.03px` | 每行基线落在半像素上，正文行数越多越虚 | 行高直接写整像素（`line-height: 24px`）；字号尽量用整数 px |
+
+**正确写法**：
+
+```js
+// 整数像素位移 + 只在滑动时借合成层
+function goTo(target) {
+  var pageH = pages[0].offsetHeight;              // 整数，如 619（不是 619.2）
+  track.classList.add('is-sliding');
+  track.style.transform = 'translate3d(0,' + (-target * pageH) + 'px,0)';
+
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(function () {
+    locked = false;
+    track.classList.remove('is-sliding');         // 滑完必须还回去
+  }, DURATION + 80);
+}
+
+// 视口高度变了，重新按整数像素对齐当前页，别留下半像素偏移
+resizeTimer = setTimeout(function () {
+  var h = pages[0].offsetHeight;
+  if (!h) return;
+  track.style.transition = 'none';
+  track.style.transform = 'translate3d(0,' + (-current * h) + 'px,0)';
+  requestAnimationFrame(function () { track.style.transition = ''; });
+}, 150);
+```
+
+```css
+/* 入场动画：结束态等于默认态时用 backwards，不要 both / forwards */
+.qa__item {
+  animation: qa-in .42s cubic-bezier(.22, .61, .36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 34ms);
+}
+.qa__a {
+  font-size: 13.5px;
+  line-height: 24px;        /* 不要写 1.78（= 24.03px） */
+}
+```
+
+**自测与验收**：
+- DevTools 选中 `#pager-track`，Computed 里的 `transform` 的 y 值必须是整数（`-2476`，不是 `-2476.8`），且静止时 `will-change` 为 `auto`、`.is-sliding` 已移除；
+- 对比法：同区域截图，再手动把 `transform` 改成整数 / 去掉 `will-change` 重截一张，变清晰就是中招了（高频能量 / 边缘锐度会差 40%+，肉眼也能看出边缘是灰的）；
+- 分别在 100% / 125% / 150% 缩放下各看一次，别只在 100% 下验收。
 
 ### 5.2 侧栏 + 主内容（Sidebar + Main）
 
@@ -1889,6 +1992,38 @@ input, textarea, [contenteditable="true"] { cursor: auto; }
 
 > `box-decoration-break: clone` 是一个绝大多数人不知道但极有用的属性：不加它，一个跨行的 `strong` 只有首尾有圆角和底色，中间那行是"光秃秃"的。
 
+#### 重点文字高亮（渐变下半划线）
+
+导语 / 标题下的重点句，用一道渐变当"荧光笔"划过文字下半截——比整块底色轻，比纯加粗更有分量。做法是给 `background` 设一个**硬切渐变**：上 `62%` 全透明，下 `38%` 才是高亮色，边界干净不糊。
+
+```html
+<header class="hero reveal is-visible is-settled">
+  <span class="eyebrow">Zxcvbn 4.4.2 / 模式匹配</span>
+  <h1>密码强度检测器</h1>
+  <p class="lede">
+    它不数你用了几个字符种类。它模拟一个有字典、懂键盘、见过一万条泄露密码的攻击者，
+    <b>然后估算这个人要猜多少次才能撞上你</b>。
+  </p>
+  <div class="hero__meta">
+    <span class="tag tag--ok">纯前端 · 密码不离开浏览器</span>
+    <span class="tag tag--outline">本地词表 · 零网络请求</span>
+    <span class="tag tag--outline">8 组政策 · 6 组长度实验</span>
+  </div>
+</header>
+```
+
+```css
+.lede b {
+  color: var(--color-text-primary);
+  font-weight: 700;
+  /* 62% 处硬切：上半透明、下半高亮，避免渐变过渡的模糊带 */
+  background: linear-gradient(180deg, transparent 62%, var(--color-warning) 62%);
+  padding: 0 2px;
+}
+```
+
+> **高亮色二选一**：默认用 `--color-warning`（暖黄，最像荧光笔，通常使用这个）；想跟主题色走时换成 `--color-primary-light`，只改渐变里那一个变量即可。高亮位置由两个 `62%` 控制——想划得更靠上就调小这个值（如 `55%`），想只擦到字脚就调大（如 `70%`）。
+
 ---
 
 ## 六、动效规范
@@ -1923,7 +2058,7 @@ input, textarea, [contenteditable="true"] { cursor: auto; }
 | 按钮按下       | `scale(.96)`                       | 120ms  | `ease`                        |
 | 卡片悬停       | 阴影加深                           | 200ms  | `ease`                        |
 | 卡片按下       | `scale(.98)`                       | 150ms  | `ease`                        |
-| 整页翻页       | `translateY(-100%)`                | 780ms  | `cubic-bezier(.65,.05,.36,1)` |
+| 整页翻页       | `translate3d(0, -N×页高, 0)`（**整数 px**，不用 `-100%`） | 780ms  | `cubic-bezier(.65,.05,.36,1)` |
 | 入场揭示       | `translateY(22px) → 0` + fade      | 620ms  | `cubic-bezier(.22,.61,.36,1)` |
 | 详情入场       | `translateY(16px) scale(.985) → 1` | 420ms  | `cubic-bezier(.22,.61,.36,1)` |
 | 列表项错峰入场 | `translate 0 14px → 0`             | 420ms  | 同上，延迟 `i * 55ms`         |
@@ -1946,6 +2081,8 @@ input, textarea, [contenteditable="true"] { cursor: auto; }
 3. **动画期间锁定输入**：翻页、弹窗、状态切换均有锁
 4. **动效降级**：`@media (prefers-reduced-motion: reduce)` 下时长归零、`.reveal` 直接可见、骨架屏停动
 5. **换肤走整页快照**：主题切换用 View Transitions（6.4）或单层遮罩，禁止给全局元素批量加 `transition`；局部图片压暗也不要单独过渡
+6. **合成层只在动时借，静止必还**：`will-change: transform` 只挂在动画期间（`.is-sliding` / `.is-animating`），结束就摘；`animation-fill-mode` 在结束态 = 默认态时用 `backwards` 不用 `both`；整页位移一律用**整数像素**。否则静止页面停在半像素的位图上，小字发虚（完整案例与修法见 5.1「文字发虚的四个坑」）
+7. **字号 / 行高尽量落在整像素**：`13.5px × 1.78 = 24.03px` 这类小数行高会让每行基线错位半像素，正文越读越虚；行高直接写 `24px`
 
 ### 6.4 主题切换过渡（模糊溶解）
 
@@ -2397,6 +2534,10 @@ new MutationObserver(applyFxTheme).observe(document.documentElement, {
 - [ ] 组件命名遵循 BEM，支持复用
 - [ ] 动效只使用 GPU 加速属性
 - [ ] 列表项入场使用独立 `translate` 属性
+- [ ] `will-change: transform` 只在动画期间存在（`.is-sliding` / `.is-animating`），静止时 computed 为 `auto`
+- [ ] 整页分页用整数像素位移（`-N × offsetHeight`），静止时 transform 的 y 是整数；`resize` 后重新对齐
+- [ ] 入场动画结束态 = 默认态时用 `animation-fill-mode: backwards`，不用 `both` / `forwards` 留图层
+- [ ] 正文行高取整（不出现 `24.03px` 这类小数行高），125% / 150% 缩放下看过小字不发虚
 - [ ] 响应式覆盖手机竖屏 / 手机横屏 / 平板 / 桌面
 - [ ] `prefers-reduced-motion` 下动效正确降级
 - [ ] 触摸设备 `:hover` 副作用已处理
@@ -2412,6 +2553,7 @@ new MutationObserver(applyFxTheme).observe(document.documentElement, {
 - [ ] 有色发光阴影已换成黑底投影
 - [ ] 主按钮亮度已压低，不再"手电筒"
 - [ ] 大面积主色已换 `--color-primary-surface`（`#2277A5`），没有直接铺 `#4FB8F0`
+- [ ] 深色下没有任何组件引用 `--color-primary`（链接走 `--color-text-link`，强调字走 `--color-text-emphasis`，见 2.8.3）
 - [ ] 渐变大标题起笔色已压到 `#3992C4` 一类，不在暗底发光
 - [ ] 头像图片已加 `filter: brightness(.78) saturate(.88)`（`.sidebar-avatar img` 必须有）
 - [ ] 缩略图 / 封面 / 立绘已叠 `rgba(0,0,0,.42–.65)` 遮罩，且 `pointer-events: none`
