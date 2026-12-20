@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -34,6 +35,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <regex>
@@ -165,6 +167,7 @@ private:
 // ============================ 配置 ============================
 struct Config {
     std::string file;         // status.json 绝对路径
+    std::string env_file;     // env.json 绝对路径（温湿度气压，按天重置）
     std::string api_key;      // 可选静态 API Key
     std::string token_file;   // token 文件位置
     std::string bind;         // 监听地址
@@ -201,6 +204,12 @@ static Config load_config(const std::string& ini_path) {
     c.cors       = ini.get_bool("server", "cors", false);
 
     c.file       = ini.get("storage", "status_file", "");
+    c.env_file   = ini.get("storage", "env_file", "");
+    if (c.env_file.empty()) {
+        // 没配就默认放 status_file 同目录的 env.json，nginx 直接能读到
+        fs::path sp(c.file);
+        c.env_file = (sp.parent_path() / "env.json").string();
+    }
     c.token_file = ini.get("storage", "token_file", "");
     if (c.token_file.empty())
         c.token_file = (fs::path(executable_dir()) / ".api_token").string();
@@ -268,6 +277,8 @@ key_file =
 [storage]
 # status.json 的绝对路径（必须与 nginx root 一致）
 status_file = 
+# env.json 的绝对路径（留空则用 status_file 同目录的 env.json）
+env_file =
 # API Token 文件位置（首次运行会自动生成）
 token_file = 
 
@@ -594,6 +605,519 @@ static void handle_post_status(const httplib::Request& req,
     }
 }
 
+// ============================ 环境数据 /api/env ============================
+// 存储结构（按天滚动，0 点后第一条新数据进来时整体重置）：
+// {
+//   "date": "2026-12-10",
+//   "points": [ {"ts":"2026-12-10T16:30:00+08:00","t":24.5,"h":58.3,"p":1013.2}, ... ]
+// }
+static std::string today_str() {
+    std::time_t t = std::time(nullptr);
+    std::tm tm{};
+    localtime_r(&t, &tm);
+    char buf[16];
+    std::strftime(buf, sizeof(buf), "%Y-%m-%d", &tm);
+    return std::string(buf);
+}
+
+// ---- 时间换算：epoch 毫秒 <-> "2026-12-12T00:01:34+08:00" ----
+static long long now_ms() {
+    return (long long)std::time(nullptr) * 1000;
+}
+
+static std::string date_of_ms(long long ms) {
+    std::time_t t = (std::time_t)(ms / 1000);
+    std::tm tm{};
+    localtime_r(&t, &tm);
+    char buf[16];
+    std::strftime(buf, sizeof(buf), "%Y-%m-%d", &tm);
+    return std::string(buf);
+}
+
+static std::string ms_to_iso(long long ms) {
+    std::time_t t = (std::time_t)(ms / 1000);
+    std::tm tm{};
+    localtime_r(&t, &tm);
+    char buf[64];
+    std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S%z", &tm);
+    std::string s(buf);
+    if (s.size() >= 5) s.insert(s.size() - 2, ":");
+    return s;
+}
+
+// 把库里的 ISO 字符串换回毫秒，用来判重（解析失败返回 0）
+static long long iso_to_ms(const std::string& iso) {
+    int Y = 0, M = 0, D = 0, h = 0, m = 0, s = 0;
+    if (std::sscanf(iso.c_str(), "%d-%d-%dT%d:%d:%d", &Y, &M, &D, &h, &m, &s) != 6)
+        return 0;
+    std::tm tm{};
+    tm.tm_year = Y - 1900;
+    tm.tm_mon  = M - 1;
+    tm.tm_mday = D;
+    tm.tm_hour = h;
+    tm.tm_min  = m;
+    tm.tm_sec  = s;
+    long long t = (long long)::timegm(&tm);   // 先当字面量是 UTC
+
+    // 扣掉尾部的时区偏移（+08:00 / -05:30 / Z）
+    long long off = 0;
+    size_t pos = iso.find_last_of("Zz+-");
+    if (pos != std::string::npos && pos > 10) {
+        int oh = 0, om = 0;
+        char sign = iso[pos];
+        if (std::sscanf(iso.c_str() + pos + 1, "%2d:%2d", &oh, &om) >= 1)
+            off = (long long)oh * 3600 + om * 60;
+        if (sign == '-') off = -off;
+    }
+    return (t - off) * 1000;
+}
+
+// ---- 环境数据访问日志：data/env.log，超 2MB 滚一代 ----
+static void env_log(const Config& cfg, const std::string& line) {
+    try {
+        fs::path p(cfg.env_file);
+        std::string path = (p.parent_path() / "env.log").string();
+        std::error_code ec;
+        if (fs::exists(path, ec) && fs::file_size(path, ec) > 2u * 1024u * 1024u)
+            fs::rename(path, path + ".1", ec);   // Linux 上直接覆盖旧的 .1
+        std::ofstream f(path, std::ios::app);
+        if (f) f << now_iso() << " " << line << "\n";
+    } catch (...) {
+        // 日志失败绝不能影响入库
+    }
+}
+
+// 跨天归档：原始分钟数据写紧凑列式文件，同时更新月/年聚合，别直接丢
+//   日文件 history/env-YYYY-MM-DD.json
+//     {"v":1,"d":"2026-12-17","dev":"...","s":10,"m0":0,
+//      "p":[t0,h0,p0,t1,h1,p1,...]}      值 = 实际值 x10 取整，null 表示该分钟缺测
+//   月聚合 history/hourly/YYYY-MM.json   {"v":1,"m":"2026-12","days":[{"d":"...","h":[[t,h,p,n],...24]}]}
+//   年聚合 history/daily/YYYY.json       {"v":1,"y":2026,"days":[{"d":"...","v":[tAvg,tMin,tMax,hAvg,hMin,hMax,pAvg,pMin,pMax,n]}]}
+static const int kMinutesPerDay = 1440;
+static const double kNaN = std::numeric_limits<double>::quiet_NaN();
+
+static int to_tenth(double v) { return (int)std::llround(v * 10.0); }
+
+static int minute_of_iso(const std::string& iso) {
+    size_t pos = iso.find('T');
+    if (pos == std::string::npos) pos = iso.find(' ');
+    if (pos == std::string::npos) return -1;
+    int h = -1, m = -1;
+    if (std::sscanf(iso.c_str() + pos + 1, "%d:%d", &h, &m) != 2) return -1;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+    return h * 60 + m;
+}
+
+static bool json_num(const json& pt, const char* key, double& out) {
+    if (!pt.is_object() || !pt.contains(key)) return false;
+    const auto& v = pt[key];
+    if (!v.is_number()) return false;
+    out = v.get<double>();
+    return true;
+}
+
+struct DayStats {
+    std::vector<double> t, h, p;
+    std::string device;
+
+    DayStats() : t(kMinutesPerDay, kNaN), h(kMinutesPerDay, kNaN),
+                 p(kMinutesPerDay, kNaN) {}
+};
+
+static DayStats parse_day_stats(const json& doc) {
+    DayStats st;
+    if (!doc.is_object() || !doc.contains("points") || !doc["points"].is_array())
+        return st;
+
+    for (const auto& pt : doc["points"]) {
+        if (!pt.is_object()) continue;
+        if (!pt.contains("ts") || !pt["ts"].is_string()) continue;
+        int mi = minute_of_iso(pt["ts"].get<std::string>());
+        if (mi < 0) continue;
+
+        double v = 0;
+        if (json_num(pt, "t", v)) st.t[mi] = v;
+        if (json_num(pt, "h", v)) st.h[mi] = v;
+        if (json_num(pt, "p", v)) st.p[mi] = v;
+        if (st.device.empty() && pt.contains("device") && pt["device"].is_string())
+            st.device = pt["device"].get<std::string>();
+    }
+    return st;
+}
+
+static bool any_value(const DayStats& st, int i) {
+    return !std::isnan(st.t[i]) || !std::isnan(st.h[i]) || !std::isnan(st.p[i]);
+}
+
+static json compact_day(const DayStats& st, const std::string& date) {
+    int first = -1, last = -1;
+    for (int i = 0; i < kMinutesPerDay; ++i) {
+        if (!any_value(st, i)) continue;
+        if (first < 0) first = i;
+        last = i;
+    }
+
+    json arr = json::array();
+    for (int i = first; first >= 0 && i <= last; ++i) {
+        arr.push_back(std::isnan(st.t[i]) ? json(nullptr) : json(to_tenth(st.t[i])));
+        arr.push_back(std::isnan(st.h[i]) ? json(nullptr) : json(to_tenth(st.h[i])));
+        arr.push_back(std::isnan(st.p[i]) ? json(nullptr) : json(to_tenth(st.p[i])));
+    }
+
+    json out = json::object();
+    out["v"] = 1;
+    out["d"] = date;
+    out["s"] = 10;
+    out["m0"] = first < 0 ? 0 : first;
+    if (!st.device.empty()) out["dev"] = st.device;
+    out["p"] = arr;
+    return out;
+}
+
+static json hourly_day(const DayStats& st) {
+    json hours = json::array();
+    for (int hr = 0; hr < 24; ++hr) {
+        double sumT = 0, sumH = 0, sumP = 0;
+        int nT = 0, nH = 0, nP = 0;
+        int any = 0;
+        for (int mi = hr * 60; mi < (hr + 1) * 60; ++mi) {
+            if (!any_value(st, mi)) continue;
+            ++any;
+            if (!std::isnan(st.t[mi])) { sumT += st.t[mi]; ++nT; }
+            if (!std::isnan(st.h[mi])) { sumH += st.h[mi]; ++nH; }
+            if (!std::isnan(st.p[mi])) { sumP += st.p[mi]; ++nP; }
+        }
+        if (!any) {
+            hours.push_back(nullptr);
+            continue;
+        }
+        json e = json::array();
+        e.push_back(nT ? json(to_tenth(sumT / nT)) : json(nullptr));
+        e.push_back(nH ? json(to_tenth(sumH / nH)) : json(nullptr));
+        e.push_back(nP ? json(to_tenth(sumP / nP)) : json(nullptr));
+        e.push_back(any);
+        hours.push_back(e);
+    }
+    return hours;
+}
+
+static json daily_entry(const DayStats& st) {
+    double sum[3] = {0, 0, 0};
+    double mn[3] = {0, 0, 0}, mx[3] = {0, 0, 0};
+    int n[3] = {0, 0, 0};
+    int any = 0;
+
+    for (int i = 0; i < kMinutesPerDay; ++i) {
+        if (!any_value(st, i)) continue;
+        ++any;
+        const std::vector<double>* cols[3] = {&st.t, &st.h, &st.p};
+        for (int k = 0; k < 3; ++k) {
+            double v = (*cols[k])[i];
+            if (std::isnan(v)) continue;
+            if (n[k] == 0) { mn[k] = mx[k] = v; }
+            else { if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; }
+            sum[k] += v;
+            ++n[k];
+        }
+    }
+
+    json vals = json::array();
+    for (int k = 0; k < 3; ++k) {
+        if (!n[k]) {
+            vals.push_back(nullptr); vals.push_back(nullptr); vals.push_back(nullptr);
+        } else {
+            vals.push_back(to_tenth(sum[k] / n[k]));
+            vals.push_back(to_tenth(mn[k]));
+            vals.push_back(to_tenth(mx[k]));
+        }
+    }
+    vals.push_back(any);
+    return vals;
+}
+
+// 把一条按日期排序的 day 列表写回聚合文件
+static void write_aggregate(const fs::path& file, json doc,
+                            const std::string& dayField, const std::string& date,
+                            const json& payload, const char* payloadKey) {
+    json days = json::array();
+    bool replaced = false;
+
+    if (doc.contains("days") && doc["days"].is_array()) {
+        for (const auto& d : doc["days"]) {
+            if (d.is_object() && d.contains(dayField) && d[dayField].is_string() &&
+                d[dayField].get<std::string>() == date) {
+                json item = json::object();
+                item["d"] = date;
+                item[payloadKey] = payload;
+                days.push_back(item);
+                replaced = true;
+            } else {
+                days.push_back(d);
+            }
+        }
+    }
+    if (!replaced) {
+        json item = json::object();
+        item["d"] = date;
+        item[payloadKey] = payload;
+        days.push_back(item);
+    }
+
+    std::sort(days.begin(), days.end(), [&](const json& a, const json& b) {
+        std::string da = (a.is_object() && a.contains(dayField) && a[dayField].is_string())
+                             ? a[dayField].get<std::string>() : "";
+        std::string db = (b.is_object() && b.contains(dayField) && b[dayField].is_string())
+                             ? b[dayField].get<std::string>() : "";
+        return da < db;
+    });
+
+    doc["days"] = days;
+    atomic_write(file.string(), doc.dump() + "\n", 0644);
+}
+
+static void archive_env_file(const std::string& path, const std::string& date,
+                             const json& doc) {
+    if (date.empty()) return;
+    try {
+        fs::path envPath(path);
+        fs::path hist = envPath.parent_path() / "history";
+        std::error_code ec;
+        fs::create_directories(hist, ec);
+        fs::create_directories(hist / "hourly", ec);
+        fs::create_directories(hist / "daily", ec);
+
+        DayStats st = parse_day_stats(doc);
+
+        // 1) 当天明细：列式精简
+        atomic_write((hist / ("env-" + date + ".json")).string(),
+                     compact_day(st, date).dump() + "\n", 0644);
+
+        // 2) 当月小时聚合
+        std::string ym = date.substr(0, 7);
+        fs::path monthFile = hist / "hourly" / (ym + ".json");
+        json monthDoc = json{{"v", 1}, {"m", ym}, {"days", json::array()}};
+        if (fs::exists(monthFile, ec)) {
+            try {
+                std::ifstream mf(monthFile);
+                json tmp;
+                mf >> tmp;
+                if (tmp.is_object() && tmp.contains("days")) monthDoc = tmp;
+            } catch (...) {
+                // 聚合文件坏了就重建
+            }
+        }
+        if (!monthDoc.contains("v")) monthDoc["v"] = 1;
+        if (!monthDoc.contains("m")) monthDoc["m"] = ym;
+        write_aggregate(monthFile, monthDoc, "d", date, hourly_day(st), "h");
+
+        // 3) 当年日均聚合
+        std::string year = date.substr(0, 4);
+        fs::path yearFile = hist / "daily" / (year + ".json");
+        json yearDoc = json{{"v", 1}, {"y", std::stoi(year)}, {"days", json::array()}};
+        if (fs::exists(yearFile, ec)) {
+            try {
+                std::ifstream yf(yearFile);
+                json tmp;
+                yf >> tmp;
+                if (tmp.is_object() && tmp.contains("days")) yearDoc = tmp;
+            } catch (...) {
+            }
+        }
+        if (!yearDoc.contains("v")) yearDoc["v"] = 1;
+        if (!yearDoc.contains("y")) yearDoc["y"] = std::stoi(year);
+        write_aggregate(yearFile, yearDoc, "d", date, daily_entry(st), "v");
+    } catch (...) {
+        // 归档失败不影响主流程，下一条数据进来再试
+    }
+}
+
+// 当天已"处理到"的最大 ts（毫秒）。倒着找，正常一条就命中
+static long long env_last_ms(const json& doc) {
+    if (!doc.contains("points") || !doc["points"].is_array()) return 0;
+    const auto& pts = doc["points"];
+    for (auto it = pts.rbegin(); it != pts.rend(); ++it) {
+        if (it->is_object() && it->contains("ts") && (*it)["ts"].is_string()) {
+            long long v = iso_to_ms((*it)["ts"].get<std::string>());
+            if (v > 0) return v;
+        }
+    }
+    return 0;
+}
+
+// archive=true 时跨天会归档（只在持锁的写路径打开；读路径别动文件）
+static json load_env(const std::string& path, bool archive = true) {
+    std::string today = today_str();
+    json doc = json{{"date", today}, {"points", json::array()}};
+    bool loaded = false;
+    std::string old_date;
+
+    std::ifstream f(path);
+    if (f) {
+        try {
+            json j;
+            f >> j;
+            if (j.is_object() && j.contains("date") && j["date"].is_string() &&
+                j.contains("points") && j["points"].is_array()) {
+                doc = j;
+                loaded = true;
+                old_date = j["date"].get<std::string>();
+            }
+        } catch (...) {
+            // 文件坏了就当空的，别让接口 500
+        }
+    }
+
+    // 跨天：归档旧文件，然后重置成当天
+    if (!loaded || old_date != today) {
+        if (loaded && archive) archive_env_file(path, old_date, doc);
+        doc = json{{"date", today}, {"points", json::array()}};
+    }
+    return doc;
+}
+
+static void handle_post_env(const httplib::Request& req,
+                            httplib::Response& res,
+                            const Config& cfg,
+                            const std::string& api_token) {
+    try {
+        require_key(req, cfg, api_token);
+
+        json body;
+        try {
+            body = json::parse(req.body);
+        } catch (...) {
+            throw ApiError("请求体必须是 JSON 对象，且 Content-Type: application/json");
+        }
+        if (!body.is_object())
+            throw ApiError("请求体必须是 JSON 对象，且 Content-Type: application/json");
+
+        auto num_or_null = [&](const char* k) -> json {
+            if (!body.contains(k)) return nullptr;
+            const auto& v = body[k];
+            if (v.is_number()) return v;
+            // null = 传感器挂了（合法）；其它类型 = 报文坏了，必须报错，
+            // 不能悄悄当成 null，否则固件 bug 会被伪装成"传感器故障"
+            if (v.is_null()) return nullptr;
+            throw ApiError(std::string("字段 ") + k + " 必须是数字或 null");
+        };
+
+        // ---- 时间戳归属：优先用路由器盖的 ts（epoch 毫秒） ----
+        // 不带 ts 的老固件仍然按收件时刻走，行为和老版本一致
+        long long nowm = now_ms();
+        long long ts_ms = nowm;
+        bool from_client = false;
+        if (body.contains("ts") && body["ts"].is_number()) {
+            long long v = (long long)body["ts"].get<double>();
+            if (v > 0) { ts_ms = v; from_client = true; }
+        }
+
+        std::string today = today_str();
+        std::string day   = date_of_ms(ts_ms);
+
+        json pt = json::object();
+        pt["ts"] = ms_to_iso(ts_ms);
+        pt["t"]  = num_or_null("t");
+        pt["h"]  = num_or_null("h");
+        pt["p"]  = num_or_null("p");
+        if (body.contains("device"))
+            pt["device"] = clean_str(body["device"], 32, "device");
+        if (body.contains("seq") && body["seq"].is_number())
+            pt["seq"] = (long long)body["seq"].get<double>();
+
+        // 字段一个都没有 = 请求坏了；字段在但值是 null = 传感器挂了（合法，要记下来）
+        if (!body.contains("t") && !body.contains("h") && !body.contains("p"))
+            throw ApiError("t / h / p 至少要有一个（传感器全挂时传 null）");
+        bool all_null = pt["t"].is_null() && pt["h"].is_null() && pt["p"].is_null();
+
+        std::string reason;
+        long long ack_ts = 0;
+        bool drop = false;
+        size_t count = 0;
+
+        {
+            FileLock lock(cfg.env_file + ".lock");
+            json doc = load_env(cfg.env_file, true);
+            long long last = env_last_ms(doc);
+
+            if (day != today) {
+                // 补传只认当天：不是今天的，不入库，让路由器直接删掉
+                reason = (ts_ms > nowm) ? "future" : "stale_day";
+                drop   = true;
+            } else if (ts_ms > nowm + 10LL * 60 * 1000) {
+                reason = "future";
+                drop   = true;
+            } else if (all_null) {
+                // 设备活着但读不到数：不污染曲线，但日志里留痕
+                reason = "sensor_dead";
+                drop   = true;
+            } else if (ts_ms / 1000 <= last / 1000) {
+                // 已经收过了（或乱序的老点），幂等返回。
+                // 注意 last 来自 ISO 字符串（秒精度），必须按秒比较，
+                // 否则同一秒内的补传会被当成新点重复入库。
+                reason = "dup";
+            } else {
+                auto& pts = doc["points"];
+                pts.push_back(pt);
+                // 一分钟一条，一天 1440 条；留点余量防补发撑爆
+                while (pts.size() > 2000) pts.erase(pts.begin());
+                atomic_write(cfg.env_file, doc.dump() + "\n", 0644);
+                last = ts_ms;
+            }
+
+            ack_ts = last;
+            count  = doc["points"].size();
+        }
+
+        char line[256];
+        std::snprintf(line, sizeof(line),
+                      "%s dev=%s ts=%lld seq=%lld count=%zu from=%s%s%s",
+                      reason.empty() ? "store" : "skip", 
+                      body.contains("device") ? pt["device"].get<std::string>().c_str() : "-",
+                      ts_ms,
+                      pt.contains("seq") ? (long long)pt["seq"] : 0LL,
+                      count, req.remote_addr.c_str(),
+                      from_client ? " relay" : " serverstamp",
+                      reason.empty() ? "" : (" reason=" + reason).c_str());
+        env_log(cfg, line);
+
+        json resp = {{"ok", true}, {"date", today}, {"count", count},
+                     {"ack_ts", ack_ts}, {"stored", reason.empty()},
+                     {"drop", drop}};
+        if (!reason.empty()) resp["reason"] = reason;
+        send_json(res, resp, 200);
+    } catch (const ApiError& e) {
+        send_error(res, e.what(), e.code);
+    } catch (const std::exception& e) {
+        send_error(res, std::string("服务器错误：") + e.what(), 500);
+    }
+}
+
+static void handle_get_env(const Config& cfg, httplib::Response& res) {
+    try {
+        json doc = load_env(cfg.env_file, false);   // 读路径不动文件，不归档
+        json resp = {{"ok", true}, {"env", doc}};
+        send_json(res, resp, 200);
+    } catch (const std::exception& e) {
+        send_error(res, std::string("服务器错误：") + e.what(), 500);
+    }
+}
+
+// GET /api/env/ack —— 路由器重启后对账用：告诉我你已经收到哪儿了
+static void handle_get_env_ack(const Config& cfg, httplib::Response& res) {
+    try {
+        json doc = load_env(cfg.env_file, false);
+        long long last = env_last_ms(doc);
+        json resp = {{"ok", true},
+                     {"date", doc["date"]},
+                     {"ack_ts", last},
+                     {"ack_iso", last > 0 ? ms_to_iso(last) : ""},
+                     {"count", doc["points"].size()}};
+        send_json(res, resp, 200);
+    } catch (const std::exception& e) {
+        send_error(res, std::string("服务器错误：") + e.what(), 500);
+    }
+}
+
 // ============================ 命令行 ============================
 static void print_usage(const char* prog) {
     std::cout <<
@@ -746,6 +1270,22 @@ int main(int argc, char** argv) {
         svr->Get("/api/health", [](const httplib::Request&, httplib::Response& res) {
             json j = {{"ok", true}, {"time", now_iso()}};
             send_json(res, j);
+        });
+
+        // -------- POST /api/env --------
+        svr->Post("/api/env",
+                  [&cfg, &api_token](const httplib::Request& req, httplib::Response& res) {
+                      handle_post_env(req, res, cfg, api_token);
+                  });
+
+        // -------- GET /api/env --------
+        svr->Get("/api/env", [&cfg](const httplib::Request&, httplib::Response& res) {
+            handle_get_env(cfg, res);
+        });
+
+        // -------- GET /api/env/ack --------
+        svr->Get("/api/env/ack", [&cfg](const httplib::Request&, httplib::Response& res) {
+            handle_get_env_ack(cfg, res);
         });
 
         if (!svr->listen(cfg.bind.c_str(), cfg.port)) {
