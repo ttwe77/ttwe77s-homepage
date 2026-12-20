@@ -755,17 +755,15 @@
         /* ===== 深色模式适配 ===== */
         /* ===== 深色模式适配：带链接的提示文本 ===== */
         :root[data-theme="dark"] .article-body a:not(.chip) {
-            color: #60a5fa;
-            /* 文字调成亮蓝色，否则纯蓝色在深色背景下太暗 */
-            border-bottom-color: #4879b5;
-            /* 下划线改为白色 */
+            color: var(--color-primary-active);
+            /* 主色按下态 #35A0D8：比 --color-primary 暗一档，暗底上不发光 */
+            border-bottom-color: currentColor;
         }
 
         :root[data-theme="dark"] .article-body a:not(.chip):hover {
-            color: #60a5fa;
-            /* hover 时文字再亮一点 */
+            color: var(--color-primary-active);
             border-bottom-color: #ffffff;
-            /* 保持下划线为白色 */
+            /* hover 只把下划线提亮到纯白 */
         }
 
         /* 提示文本里包链接（.hover-hint 包 <a>） */
@@ -2698,10 +2696,8 @@
             color: #8FD8FF;
         }
 
-        /* 普通链接改为黄色 */
-        :root[data-theme="dark"] .article-body a:not(.chip) {
-            color: #2b51ff;
-        }
+        /* 深色正文链接的最终配色在头部「深色模式适配」里（#60a5fa + #4879b5 下划线），
+           不要再在文件末尾追加同选择器的 color 覆盖，否则会盖掉那一组。 */
 
         :root[data-theme="dark"] .article-body blockquote {
             background: linear-gradient(90deg, rgba(79, 184, 240, .12) 0%, rgba(79, 184, 240, .02) 100%);

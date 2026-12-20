@@ -2,8 +2,9 @@
 # 敏感信息 & 运行时状态（切勿提交）
 # ============================================
 status/.api_token
-status/data/device-01.json
-status/data/device-01.json.lock
+status/data/*
+# 仅保留导出脚本，其余运行数据不入库
+!status/data/export_clickpulse.py
 
 # ============================================
 # 客户端二进制 & 本地产物
@@ -62,3 +63,6 @@ _font-weights-backup-20261119.7z
 .workbuddy/
 .trae/rules/git-commit-message.md
 nginx-1.30.5/*
+status/data/history/
+
+pages/piano/
