@@ -39,7 +39,7 @@ $py = (cmd /c where python 2>$null | Select-Object -First 1); if (-not $py) { th
 
 **现象**：构建在渲染阶段崩溃，报 `ModuleNotFoundError: No module named 'pygments'`（来自 `md2page.py`）。
 
-**根因**：脚本内部所有子进程都用 `sys.executable` 派生（`publish_blog.py` 的 `run()` 全程 `[sys.executable, ...]`）。也就是说「用哪个解释器启动 `publish_blog.py`，整条链就用哪个」。直接敲 `python` 时，PATH 里的 `python` 是 WorkBuddy 自带的 3.13（`C:/Users/ttwe77/.workbuddy/binaries/python/...`），它没装项目依赖。
+**根因**：脚本内部所有子进程都用 `sys.executable` 派生（`publish_blog.py` 的 `run()` 全程 `[sys.executable, ...]`）。也就是说「用哪个解释器启动 `publish_blog.py`，整条链就用哪个」。直接敲 `python` 时，PATH 里的 `python` 是 WorkBuddy 自带的那份，它没装项目依赖。
 
 **正确做法**：用项目一直在用的系统 Python （3.12.4，已装 `pygments 2.20.0`）启动脚本。
 
@@ -60,7 +60,7 @@ $py = (cmd /c where python 2>$null | Select-Object -First 1); if (-not $py) { th
 | 副本 | 脚本路径 | 默认 root（parents[3]） | 是否需要 `--root` |
 | --- | --- | --- | --- |
 | 项目内（**唯一真源**） | `<current working directory>/skills/genblog-publish/scripts/` | `<current working directory>` ✅ | 不需要 |
-| 用户目录（**可能不存在**） | `C:/Users/ttwe77/.workbuddy/skills/genblog-publish/scripts/` | `C:/Users/ttwe77/.workbuddy` ❌ | **必须**显式传 |
+| 用户目录（**可能不存在**） | `%USERPROFILE%/.workbuddy/skills/genblog-publish/scripts/` | `%USERPROFILE%/.workbuddy` ❌ | **必须**显式传 |
 
 > 2026-11-26 复核：用户目录副本已被移除，只剩项目内这份。它属于项目级 skill，直接可用。
 

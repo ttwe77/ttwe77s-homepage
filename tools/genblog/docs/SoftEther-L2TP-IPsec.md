@@ -61,10 +61,10 @@ sudo sysctl -p /etc/sysctl.d/99-strongswan.conf
 然后就开始不对劲了。第一个坑是配置目录：`/etc/strongswan/swanctl/conf.d/` 和 `/etc/swanctl/conf.d/` 到底用哪个？
 
 ```text
-[ttwe77@ttwe77-server ~]$ cat /etc/strongswan/swanctl/conf.d/site-to-site.conf
+[user@ttwe77-server ~]$ cat /etc/strongswan/swanctl/conf.d/site-to-site.conf
 cat: No such file or directory
-[ttwe77@ttwe77-server conf.d]$ sudo nano /etc/strongswan/swanctl/conf.d/roadwarrior.conf
-[ttwe77@ttwe77-server conf.d]$ sudo nano /etc/swanctl/conf.d/roadwarrior.conf
+[user@ttwe77-server conf.d]$ sudo nano /etc/strongswan/swanctl/conf.d/roadwarrior.conf
+[user@ttwe77-server conf.d]$ sudo nano /etc/swanctl/conf.d/roadwarrior.conf
 ```
 
 两个路径来回试，配置写完加载：
@@ -252,7 +252,7 @@ LISTEN 0 128       [::]:5555       [::]:*    users:(("vpnserver",pid=1254048,fd=
 然后我在 Windows 上测管理端口：
 
 ```text
-C:\Users\ttwe77>curl http://1**.***.***.***:5555/
+C:\Users\user>curl http://1**.***.***.***:5555/
 curl: (52) Empty reply from server
 ```
 

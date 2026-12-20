@@ -76,7 +76,7 @@ updated: 2026-11-29 23:39:26
 > \>python.exe -s ComfyUI\main.py --windows-standalone-build
 > [WARNING] On windows we are currently forcing single GPU mode in ComfyUI due to a Nvidia related issue, if you want to disable this use: --cuda-device all
 > Traceback (most recent call last):
->   File "E:\Windows11\0Tools\ComfyUI_windows_portable\ComfyUI\main.py", line 79, in <module>
+>   File "...\ComfyUI_windows_portable\ComfyUI\main.py", line 79, in <module>
 >     import comfy_aimdo.control
 > ModuleNotFoundError: **No module named 'comfy_aimdo'**
 

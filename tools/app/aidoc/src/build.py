@@ -24,7 +24,6 @@ OUT = ROOT.parent / "index.html"
 
 NODE_CANDIDATES = [
     shutil.which("node"),
-    r"E:\Windows11\0Tools\nodejs\node.exe",
     "node",
 ]
 

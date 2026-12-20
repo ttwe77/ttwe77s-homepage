@@ -219,7 +219,7 @@ void 标签（`<br>`）都不入栈。别改回「开标签数 − 闭标签数 
 CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"
 "$CHROME" --headless=new --disable-gpu --ignore-certificate-errors --no-sandbox \
   --window-size=1440,900 --virtual-time-budget=25000 --dump-dom \
-  "https://100.99.88.77/tools/genblog/.tmp/test.html"
+  "https://127.0.0.1/tools/genblog/.tmp/test.html"
 ```
 
 两个已踩过的坑：

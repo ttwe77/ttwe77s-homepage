@@ -292,7 +292,7 @@ pages/aidoc/
 ```bash
 cd pages/aidoc/src
 npm install          # 首次
-python build.py      # 或 E:\Windows11\0Tools\Python\python.exe build.py
+python build.py
 ```
 
 `build.py` 做了三件事：
@@ -316,7 +316,7 @@ shell.html ──（含两个占位符）─────────────
 | `src/.cm.bundle.js` | ~530 KB |
 | `index.html`（产物） | ~700 KB |
 
-`build.py` 会自己找 node：先看 `PATH`，再退回硬编码的 `E:\Windows11\0Tools\nodejs\node.exe`。找不到就直接报错，不会安静地生成半个文件。
+`build.py` 会自己找 node：直接从 `PATH` 里取。找不到就直接报错，不会安静地生成半个文件。
 
 ---
 
