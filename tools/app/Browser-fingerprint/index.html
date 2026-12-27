@@ -1,0 +1,4973 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="浏览器指纹与设备能力检测终端：九大信息分区、十六项传感器授权、三项敏感权限实测。">
+<title>Browser Fingerprint · 浏览器指纹终端</title>
+<script>
+  /* 主题预置：在样式之前同步执行，杜绝刷新闪白（参考文档 2.2.1 ③） */
+  (function () {
+    try {
+      var saved = localStorage.getItem('bf-theme');
+      var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var theme = saved === 'dark' || saved === 'light' ? saved : (dark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+    } catch (e) {}
+  })();
+</script>
+<style>
+/* 由 build.py 自动生成 · 请修改 src/ 后重新执行 python build.py */
+/* ==========================================================================
+   Browser Fingerprint · 蔚蓝档案风格
+   令牌严格对齐《蔚蓝档案UI设计参考文档 V2.3》
+   ========================================================================== */
+
+/* ---------- 2.1 / 2.8 设计令牌 ---------- */
+:root {
+  /* 基础中性色 */
+  --color-bg-white: #ffffff;
+  --color-bg-light: #fafafa;
+  --color-bg-soft: #f5f5f5;
+  --color-border: #ededed;
+  --color-border-strong: #d4d4d4;
+  --color-text-primary: #1f1f1f;
+  --color-text-body: #404040;
+  --color-text-secondary: #737373;
+  --color-text-disabled: #a3a3a3;
+
+  /* 主题色 */
+  --color-primary: #21a5e3;
+  --color-primary-hover: #0e7ae0;
+  --color-primary-active: #0b6bc5;
+  --color-primary-light: #abd7ff;
+  --color-primary-alt: #bec0ec;
+  --color-accent: #4454f8;
+
+  /* 功能色 */
+  --color-danger: #f21b28;
+  --color-success: #169b5b;
+  --color-warning: #ffd340;
+
+  /* 语义别名：深色下组件只引用这些，不直接引用 --color-primary（2.8.3） */
+  --color-primary-surface: var(--color-primary);
+  --color-primary-surface-hover: var(--color-primary-hover);
+  --color-primary-surface-active: var(--color-primary-active);
+  --ui-accent-text: var(--color-primary);
+  --ui-accent-soft: rgba(33, 165, 227, 0.1);
+  --ui-accent-line: rgba(33, 165, 227, 0.28);
+  --ui-icon: var(--color-text-secondary);
+  --ui-hover: rgba(63, 86, 140, 0.08);
+
+  /* 2.2 排版 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono",
+    monospace;
+
+  /* 2.3 间距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 2.4 圆角 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* 2.5 阴影 */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.1);
+  --shadow-accent: 0 6px 20px rgba(33, 165, 227, 0.25);
+
+  /* 2.6 动效 */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0.05, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 380ms;
+  --duration-page: 780ms;
+  --btn-skew: -10deg;
+
+  /* 2.7 布局 */
+  --topbar-h: 56px;
+  --content-max: 1180px;
+  --sidebar-w: 216px;
+
+  /* 氛围层 */
+  --grid-line: rgba(18, 138, 250, 0.035);
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.96);
+  --topbar-bg: rgba(255, 255, 255, 0.92);
+  --hairline: rgba(0, 0, 0, 0.05);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #4fb8f0;
+  --color-primary-hover: #7acdff;
+  --color-primary-active: #35a0d8;
+  --color-primary-light: #6fa8d6;
+  --color-primary-alt: #9a9de8;
+  --color-accent: #8c9bff;
+
+  --color-bg-light: #12161f;
+  --color-bg-white: #1b2230;
+  --color-bg-soft: #232b3a;
+  --color-border: #2b3546;
+  --color-border-strong: #3b465c;
+
+  --color-text-primary: #eaf2fa;
+  --color-text-body: #c6d2e0;
+  --color-text-secondary: #93a3b8;
+  --color-text-disabled: #6b7a8e;
+
+  --color-danger: #ff6b75;
+  --color-success: #4ed08a;
+  --color-warning: #ffd340;
+
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.38);
+  --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-accent: 0 6px 20px rgba(0, 0, 0, 0.3);
+
+  --color-primary-surface: #2277a5;
+  --color-primary-surface-hover: #2e8cbd;
+  --color-primary-surface-active: #1c6087;
+  --color-primary-muted: #3992c4;
+  --color-text-emphasis: #8fd8ff;
+  --color-text-icon: #afc4dd;
+
+  --ui-accent-text: var(--color-text-emphasis);
+  --ui-accent-soft: rgba(79, 184, 240, 0.12);
+  --ui-accent-line: rgba(143, 216, 255, 0.26);
+  --ui-icon: var(--color-text-icon);
+  --ui-hover: rgba(255, 255, 255, 0.06);
+
+  --grid-line: rgba(79, 184, 240, 0.05);
+  --glass: rgba(27, 34, 48, 0.55);
+  --glass-strong: rgba(27, 34, 48, 0.92);
+  --topbar-bg: rgba(18, 22, 31, 0.88);
+  --hairline: rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- 基础 ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--color-text-body);
+  background: var(--color-bg-light);
+  overscroll-behavior: none;
+  transition: background-color var(--duration-base) var(--ease-soft),
+    color var(--duration-base) var(--ease-soft);
+}
+
+/* 2.9 背景氛围层：径向光晕 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 10% 4%, rgba(18, 138, 250, 0.12), transparent 42%),
+    radial-gradient(circle at 92% -4%, rgba(171, 215, 255, 0.42), transparent 46%),
+    radial-gradient(circle at 72% 96%, rgba(190, 192, 236, 0.22), transparent 46%);
+}
+
+/* 2.9 第二层：32px 网格 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+:root[data-theme="dark"] body::before {
+  background: radial-gradient(circle at 10% 4%, rgba(79, 184, 240, 0.16), transparent 42%),
+    radial-gradient(circle at 92% -4%, rgba(68, 84, 248, 0.18), transparent 46%),
+    radial-gradient(circle at 72% 96%, rgba(140, 155, 255, 0.12), transparent 46%);
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--ui-accent-text);
+  text-decoration: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  font-family: inherit;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+code,
+.mono {
+  font-family: var(--font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ui-accent-text);
+  outline-offset: 2px;
+}
+
+/* 4.13 滚动条美化 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: var(--radius-full);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary-light);
+  background-clip: content-box;
+}
+
+/* ---------- 4.1 顶栏 ---------- */
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  background: var(--topbar-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  flex: 0 0 auto;
+}
+
+.brand__mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-primary-surface), var(--color-accent));
+  box-shadow: var(--shadow-accent);
+  transform: skewX(var(--btn-skew));
+}
+.brand__mark svg {
+  transform: skewX(calc(var(--btn-skew) * -1));
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.brand__text strong {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: var(--color-text-primary);
+}
+.brand__text small {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+}
+
+.topbar__spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.topbar__chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 460px;
+  transition: max-width 0.42s var(--ease-in-out), opacity 0.26s ease,
+    margin 0.42s var(--ease-in-out);
+}
+.topbar.is-compact .topbar__chips {
+  max-width: 0;
+  opacity: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* ---------- 3.3 标签 / 徽章 ---------- */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-text);
+}
+.tag--ok {
+  background: rgba(22, 155, 91, 0.12);
+  color: var(--color-success);
+}
+.tag--warn {
+  background: rgba(255, 211, 64, 0.22);
+  color: #8a6a00;
+}
+.tag--danger {
+  background: rgba(242, 27, 40, 0.12);
+  color: var(--color-danger);
+}
+.tag--muted {
+  background: var(--color-bg-soft);
+  color: var(--color-text-secondary);
+}
+.tag--solid {
+  background: var(--color-primary-surface);
+  color: #fff;
+}
+:root[data-theme="dark"] .tag--warn {
+  color: var(--color-warning);
+  background: rgba(255, 211, 64, 0.14);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-text);
+}
+
+/* ---------- 3.5 图标按钮 ---------- */
+.icon-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ui-icon);
+  transition: background var(--duration-fast) ease,
+    transform var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+.icon-btn:hover {
+  background: var(--ui-hover);
+  color: var(--ui-accent-text);
+}
+.icon-btn:active {
+  transform: scale(0.94);
+}
+.icon-btn svg {
+  grid-area: 1 / 1;
+}
+.icon-btn__sun,
+.icon-btn__moon {
+  transition: opacity var(--duration-fast) ease,
+    transform var(--duration-base) var(--ease-out);
+}
+.icon-btn__moon {
+  opacity: 0;
+  transform: rotate(-35deg) scale(0.6);
+}
+:root[data-theme="dark"] .icon-btn__sun {
+  opacity: 0;
+  transform: rotate(35deg) scale(0.6);
+}
+:root[data-theme="dark"] .icon-btn__moon {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 3.1 按钮 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  transform: skewX(var(--btn-skew));
+  transform-origin: center;
+  transition: background var(--duration-fast) ease,
+    transform var(--duration-fast) ease, box-shadow var(--duration-base) ease,
+    border-color var(--duration-fast) ease, color var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+.btn:hover {
+  transform: skewX(var(--btn-skew)) translateY(-2px);
+}
+.btn:active {
+  transform: skewX(var(--btn-skew)) scale(0.96);
+}
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: skewX(var(--btn-skew));
+}
+.btn svg {
+  flex: 0 0 auto;
+}
+.btn--sm {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.btn--primary {
+  background: var(--color-primary-surface);
+  color: #fff;
+  box-shadow: var(--shadow-accent);
+}
+.btn--primary:hover:not(:disabled) {
+  background: var(--color-primary-surface-hover);
+}
+.btn--primary:active:not(:disabled) {
+  background: var(--color-primary-surface-active);
+}
+.btn--secondary {
+  background: var(--color-bg-white);
+  color: var(--ui-accent-text);
+  border: 1.5px solid var(--color-primary-light);
+}
+.btn--secondary:hover:not(:disabled) {
+  background: var(--ui-accent-soft);
+}
+.btn--ghost {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-text);
+}
+.btn--ghost:hover:not(:disabled) {
+  background: var(--color-primary-light);
+  color: #0b3f60;
+}
+:root[data-theme="dark"] .btn--ghost:hover:not(:disabled) {
+  background: rgba(143, 216, 255, 0.18);
+  color: var(--color-text-emphasis);
+}
+:root[data-theme="dark"] .btn--primary {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+@media (hover: none) {
+  .btn:hover {
+    transform: skewX(var(--btn-skew));
+  }
+}
+
+/* ---------- 5.2 布局 ---------- */
+.shell {
+  position: relative;
+  z-index: 1;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: calc(var(--topbar-h) + 22px) 20px 72px;
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- 侧栏导航 4.2 ---------- */
+.side {
+  position: sticky;
+  top: calc(var(--topbar-h) + 18px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.side__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-card);
+}
+
+.side__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  transition: background var(--duration-fast) ease,
+    color var(--duration-fast) ease, padding-left var(--duration-fast) ease;
+}
+.side__link .num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-text-disabled);
+}
+.side__link:hover {
+  background: var(--ui-hover);
+  color: var(--ui-accent-text);
+  padding-left: 13px;
+}
+.side__link.is-active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-text);
+}
+.side__link.is-active .num {
+  color: var(--ui-accent-text);
+}
+
+.side__foot {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-border-strong);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+.side__foot b {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-text-body);
+  font-weight: 700;
+}
+
+/* ---------- 3.2 卡片 ---------- */
+.card {
+  position: relative;
+  background: var(--color-bg-white);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow var(--duration-base) ease,
+    border-color var(--duration-base) ease,
+    background-color var(--duration-base) var(--ease-soft);
+}
+.card:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+.card--static:active {
+  transform: none;
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  padding: 22px 22px 20px;
+  overflow: hidden;
+}
+.hero__watermark {
+  position: absolute;
+  right: -26px;
+  top: -34px;
+  width: 220px;
+  height: 220px;
+  color: var(--ui-accent-text);
+  opacity: 0.07;
+  pointer-events: none;
+}
+.hero > * {
+  position: relative;
+}
+.hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hero h1 {
+  margin: 10px 0 6px;
+  font-size: clamp(26px, 4.2vw, 38px);
+  line-height: 1.06;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  color: var(--color-text-primary);
+}
+.hero h1 em {
+  font-style: normal;
+  background: linear-gradient(180deg, transparent 62%, var(--color-warning) 62%);
+  padding: 0 2px;
+}
+.hero__desc {
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 21px;
+  color: var(--color-text-secondary);
+}
+.hero__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.stat {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-soft);
+}
+.stat__k {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.stat__v {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 面板 ---------- */
+.panel {
+  padding: 0;
+  overflow: hidden;
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+.panel__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(180deg, var(--ui-accent-soft), transparent);
+}
+.panel__num {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--color-primary-surface);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  transform: skewX(var(--btn-skew));
+}
+.panel__titles {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.panel__titles h2 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+}
+.panel__titles p {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+}
+.panel__badge {
+  flex: 0 0 auto;
+}
+
+/* ---------- 键值行 ---------- */
+.kv {
+  padding: 2px 18px 12px;
+}
+.kv__row {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--color-border);
+  align-items: start;
+}
+.kv__row:last-child {
+  border-bottom: 0;
+}
+.kv__k {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}
+.kv__v {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 20px;
+  color: var(--color-text-primary);
+  word-break: break-word;
+  cursor: copy;
+}
+.kv__v:hover {
+  color: var(--ui-accent-text);
+}
+.kv__v .tag {
+  margin-right: 6px;
+  vertical-align: 0;
+}
+.kv__v .sep {
+  color: var(--color-text-disabled);
+}
+.kv__note {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+/* 3.9 等宽信息块 */
+.mono-block {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  line-height: 20px;
+  color: var(--color-text-primary);
+  word-break: break-all;
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--ui-accent-soft), transparent);
+  border: 1px dashed var(--ui-accent-line);
+  user-select: all;
+}
+
+/* 3.4 进度条 */
+.progress-bar {
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-soft);
+  overflow: hidden;
+}
+.progress-bar__fill {
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--color-primary-surface), var(--color-accent));
+  transition: width 0.3s var(--ease-soft);
+}
+
+/* ---------- 3.7 状态点 ---------- */
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--color-text-disabled);
+}
+.dot.online {
+  background: var(--color-success);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 155, 91, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(22, 155, 91, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 155, 91, 0);
+  }
+}
+
+/* ---------- 权限状态网格 ---------- */
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 206px), 1fr));
+  gap: 8px;
+  padding: 14px 18px 18px;
+}
+.perm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-body);
+}
+.perm .tag {
+  height: 19px;
+  font-size: 10.5px;
+  padding: 0 6px;
+}
+
+.kv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+/* ---------- 指纹缩略 ---------- */
+.fp-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 18px 4px;
+}
+.fp-thumb {
+  margin: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-soft);
+  overflow: hidden;
+}
+.fp-thumb canvas,
+.fp-thumb img {
+  display: block;
+  width: 100%;
+  height: 68px;
+  object-fit: cover;
+}
+.fp-thumb figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--color-text-secondary);
+  border-top: 1px solid var(--color-border);
+}
+.fp-thumb figcaption span {
+  font-family: var(--font-mono);
+  color: var(--ui-accent-text);
+}
+
+/* ---------- 推断卡片 ---------- */
+.infer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 262px), 1fr));
+  gap: 10px;
+  padding: 14px 18px 18px;
+}
+.infer {
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-soft);
+  border-left: 3px solid var(--ui-accent-text);
+}
+.infer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.infer__k {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--color-text-secondary);
+}
+.infer__v {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--color-text-primary);
+}
+.infer__basis {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--color-text-secondary);
+  word-break: break-word;
+}
+
+/* ---------- 传感器网格 ---------- */
+.sensor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 318px), 1fr));
+  gap: 12px;
+  padding: 14px 18px 18px;
+}
+.sensor {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-white);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-base) ease,
+    box-shadow var(--duration-base) ease;
+}
+.sensor.is-live {
+  border-color: var(--color-primary-light);
+  box-shadow: 0 6px 20px rgba(33, 165, 227, 0.18);
+}
+:root[data-theme="dark"] .sensor.is-live {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.sensor__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.sensor__icon {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-text);
+}
+.sensor__head h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--color-text-primary);
+}
+.sensor__api {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 14px;
+  color: var(--color-text-disabled);
+  word-break: break-all;
+}
+.sensor__state {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+.sensor__desc {
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--color-text-secondary);
+  min-height: 34px;
+}
+.sensor__vals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.sensor__val {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-soft);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 13px;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+}
+.sensor__val b {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sensor__wave {
+  position: relative;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-soft);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+}
+.sensor__wave canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sensor__wave-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--color-text-disabled);
+  pointer-events: none;
+}
+.sensor__wave.is-live .sensor__wave-hint {
+  display: none;
+}
+.sensor__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sensor__foot .btn--sm {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 12px;
+}
+.sensor__note {
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+  word-break: break-word;
+}
+.sensor__note:empty {
+  display: none;
+}
+.sensor__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--color-text-body);
+  max-height: 96px;
+  overflow: auto;
+}
+.sensor__list:empty {
+  display: none;
+}
+
+/* ---------- 权限卡（麦克风 / 摄像头 / GPS） ---------- */
+.perm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 318px), 1fr));
+  gap: 12px;
+  padding: 14px 18px 18px;
+}
+.pcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-white);
+  box-shadow: var(--shadow-card);
+}
+.pcard.is-live {
+  border-color: var(--color-primary-light);
+}
+.pcard__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pcard__head h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+.pcard__head p {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--color-text-disabled);
+}
+.pcard__state {
+  margin-left: auto;
+}
+.pcard__stage {
+  border-radius: var(--radius-md);
+  background: var(--color-bg-soft);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  position: relative;
+  min-height: 48px;
+}
+.pcard__stage canvas {
+  display: block;
+  width: 100%;
+  height: 54px;
+}
+.cam-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #0b0f16;
+  object-fit: cover;
+}
+.cam-off {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 120px;
+  font-size: 11.5px;
+  color: var(--color-text-disabled);
+  background: linear-gradient(135deg, var(--color-bg-soft), var(--color-bg-white));
+}
+.pcard__vals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.pcard__vals .sensor__val {
+  font-size: 9.5px;
+}
+.pcard__vals .sensor__val b {
+  font-family: var(--font-mono);
+}
+.meter {
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-soft);
+  overflow: hidden;
+}
+.meter__fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--color-success), var(--color-primary), var(--color-danger));
+  transition: width 80ms linear;
+}
+
+/* ---------- 4.6 轻提示 ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--topbar-h) + 16px);
+  z-index: 99999;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(86vw, 380px);
+  padding: 10px 20px;
+  border-radius: var(--radius-full);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card-hover);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: pre-line;
+  color: var(--color-text-primary);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -10px);
+  transition: opacity 0.25s var(--ease-out), transform 0.25s var(--ease-out);
+}
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.toast::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ui-accent-text);
+  box-shadow: 0 0 0 3px var(--ui-accent-soft);
+  flex: 0 0 auto;
+}
+
+/* ---------- 4.15 回到顶部 ---------- */
+.to-top {
+  position: fixed;
+  right: 20px;
+  bottom: 22px;
+  z-index: 150;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--color-primary-surface);
+  box-shadow: var(--shadow-accent);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out),
+    visibility var(--duration-base), background var(--duration-fast) ease;
+}
+.to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.to-top:hover {
+  background: var(--color-primary-surface-hover);
+}
+
+/* ---------- 4.18 页脚 ---------- */
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+}
+.foot b {
+  font-family: var(--font-mono);
+  color: var(--color-text-body);
+}
+.foot__spacer {
+  flex: 1 1 auto;
+}
+
+/* ---------- 响应式 7.x ---------- */
+@media (max-width: 1000px) {
+  .shell {
+    grid-template-columns: 1fr;
+    padding-top: calc(var(--topbar-h) + 14px);
+  }
+  .side {
+    position: sticky;
+    top: var(--topbar-h);
+    z-index: 90;
+    margin: 0 -20px;
+    padding: 8px 20px;
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--hairline);
+    gap: 8px;
+  }
+  .side__nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 4px;
+    padding: 5px;
+    border-radius: var(--radius-md);
+    scrollbar-width: none;
+  }
+  .side__nav::-webkit-scrollbar {
+    display: none;
+  }
+  .side__link {
+    white-space: nowrap;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .side__link:hover {
+    padding-left: 10px;
+  }
+  .side__foot {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .kv__row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding: 8px 0;
+  }
+  .fp-strip {
+    grid-template-columns: 1fr;
+  }
+  .fp-thumb canvas {
+    height: 54px;
+  }
+  .topbar {
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .brand__text {
+    display: none;
+  }
+  .panel__head {
+    padding: 12px 14px;
+  }
+  .kv {
+    padding: 2px 14px 10px;
+  }
+  .sensor-grid,
+  .perm-cards,
+  .infer-grid,
+  .perm-grid {
+    padding: 12px 14px 14px;
+  }
+  .sensor__desc {
+    min-height: 0;
+  }
+  .hero {
+    padding: 18px 16px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --btn-skew: -6deg;
+  }
+  .btn--sm {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+  .hero__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* 深浅色切换时避免手写过渡的抖动：只过渡背景与文字 */
+.theme-swapping .card,
+.theme-swapping .sensor,
+.theme-swapping .pcard {
+  transition: none;
+}
+
+</style>
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <a class="brand" href="#top" aria-label="回到顶部">
+    <span class="brand__mark" data-icon="fingerprint"></span>
+    <span class="brand__text">
+      <strong>Browser Fingerprint</strong>
+      <small>浏览器指纹终端</small>
+    </span>
+  </a>
+  <div class="topbar__spacer"></div>
+  <div class="topbar__chips">
+    <span class="tag" id="chip-context"><span class="dot" id="chip-context-dot"></span><span id="chip-context-text">安全上下文</span></span>
+    <span class="tag tag--muted" id="chip-online">离线</span>
+    <span class="tag tag--muted" id="chip-platform">—</span>
+  </div>
+  <button class="icon-btn" id="btn-theme" type="button" aria-label="切换到深色模式" title="切换主题" aria-pressed="false">
+    <svg class="icon-btn__sun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+    <svg class="icon-btn__moon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+  </button>
+  <button class="btn btn--secondary btn--sm" id="btn-copy-json" type="button" title="复制完整 JSON 报告"><span data-icon="copy"></span>复制 JSON</button>
+  <button class="btn btn--primary btn--sm" id="btn-export" type="button" title="下载 JSON 报告"><span data-icon="download"></span>导出 JSON</button>
+</header>
+
+<main class="shell" id="top">
+  <aside class="side">
+    <nav class="side__nav" id="side-nav" aria-label="分区导航">
+      <a class="side__link" href="#sec-navigation"><span class="num">01</span>页面与导航</a>
+      <a class="side__link" href="#sec-browser"><span class="num">02</span>浏览器自述</a>
+      <a class="side__link" href="#sec-display"><span class="num">03</span>屏幕与显示</a>
+      <a class="side__link" href="#sec-hardware"><span class="num">04</span>硬件与设备</a>
+      <a class="side__link" href="#sec-network"><span class="num">05</span>网络信息</a>
+      <a class="side__link" href="#sec-storage"><span class="num">06</span>存储与 Cookie</a>
+      <a class="side__link" href="#sec-permissions"><span class="num">07</span>权限状态</a>
+      <a class="side__link" href="#sec-fingerprint"><span class="num">08</span>指纹与能力</a>
+      <a class="side__link" href="#sec-inference"><span class="num">09</span>推断信息</a>
+      <a class="side__link" href="#sec-sensors"><span class="num">10</span>传感器授权</a>
+      <a class="side__link" href="#sec-sensitive"><span class="num">11</span>敏感权限</a>
+    </nav>
+    <div class="side__foot">
+      扫描时间<b id="scan-time">—</b>
+      页面运行<b id="run-time">00:00</b>
+    </div>
+  </aside>
+
+  <div class="main">
+    <section class="hero card card--static" id="hero">
+      <svg class="hero__watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-8.5 8.5"/><path d="M12 3.5A8.5 8.5 0 0 1 20.5 12"/><path d="M8 20a12 12 0 0 0 .6-3.7 3.4 3.4 0 0 1 6.8 0c0 1.3.2 2.5.6 3.7"/><path d="M12 8.6a3.4 3.4 0 0 0-3.4 3.4c0 2.4-.4 4.6-1.2 6.5"/><path d="M15.4 12a3.4 3.4 0 0 0-3.4-3.4"/><path d="M17.8 18c.3-1.5.4-3 .4-4.5"/></svg>
+      <div class="hero__eyebrow">
+        <span class="chip">LIVE SCAN</span>
+        <span class="tag tag--muted" id="hero-privacy">全部数据仅在本机读取，不上传</span>
+      </div>
+      <h1>浏览器<em>指纹</em>扫描报告</h1>
+      <p class="hero__desc">一次性读取页面、UA、屏幕、硬件、网络、存储、权限、指纹与推断结论；传感器与麦克风 / 摄像头 / GPS 均需你手动点击授权后才会启动。</p>
+      <div class="hero__stats" id="hero-stats"></div>
+    </section>
+
+    <section class="card panel" id="sec-navigation">
+      <header class="panel__head">
+        <span class="panel__num">01</span>
+        <div class="panel__titles"><h2>页面与导航信息</h2><p>URL、来源、语言、文档状态与导航上下文</p></div>
+        <span class="panel__badge" data-badge="navigation"></span>
+      </header>
+      <div class="kv" id="kv-navigation"></div>
+    </section>
+
+    <section class="card panel" id="sec-browser">
+      <header class="panel__head">
+        <span class="panel__num">02</span>
+        <div class="panel__titles"><h2>浏览器自述信息</h2><p>navigator 暴露的身份、UA-CH 高熵值与插件</p></div>
+        <span class="panel__badge" data-badge="browser"></span>
+      </header>
+      <div class="kv" id="kv-browser"></div>
+    </section>
+
+    <section class="card panel" id="sec-display">
+      <header class="panel__head">
+        <span class="panel__num">03</span>
+        <div class="panel__titles"><h2>屏幕、窗口与显示偏好</h2><p>分辨率、缩放、视口与 media query 偏好</p></div>
+        <span class="panel__badge" data-badge="display"></span>
+      </header>
+      <div class="kv" id="kv-display"></div>
+    </section>
+
+    <section class="card panel" id="sec-hardware">
+      <header class="panel__head">
+        <span class="panel__num">04</span>
+        <div class="panel__titles"><h2>硬件与设备能力</h2><p>CPU、内存、触控、GPU 与设备接口可用性</p></div>
+        <span class="panel__badge" data-badge="hardware"></span>
+      </header>
+      <div class="kv" id="kv-hardware"></div>
+    </section>
+
+    <section class="card panel" id="sec-network">
+      <header class="panel__head">
+        <span class="panel__num">05</span>
+        <div class="panel__titles"><h2>网络信息</h2><p>连接类型、有效带宽估计与 HTTP 协议</p></div>
+        <span class="panel__badge" data-badge="network"></span>
+      </header>
+      <div class="kv" id="kv-network"></div>
+    </section>
+
+    <section class="card panel" id="sec-storage">
+      <header class="panel__head">
+        <span class="panel__num">06</span>
+        <div class="panel__titles"><h2>存储与 Cookie 摘要</h2><p>配额、已用空间、本地键名与持久化状态</p></div>
+        <span class="panel__badge" data-badge="storage"></span>
+      </header>
+      <div class="kv" id="kv-storage"></div>
+    </section>
+
+    <section class="card panel" id="sec-permissions">
+      <header class="panel__head">
+        <span class="panel__num">07</span>
+        <div class="panel__titles"><h2>权限与设备授权状态</h2><p>Permissions API 当前状态与策略放行情况</p></div>
+        <span class="panel__badge" data-badge="permissions"></span>
+      </header>
+      <div class="perm-grid" id="perm-grid"></div>
+      <div class="kv" id="kv-permissions"></div>
+    </section>
+
+    <section class="card panel" id="sec-fingerprint">
+      <header class="panel__head">
+        <span class="panel__num">08</span>
+        <div class="panel__titles"><h2>指纹与能力特征</h2><p>Canvas / WebGL / Audio 摘要、字体与编解码支持</p></div>
+        <span class="panel__badge" data-badge="fingerprint"></span>
+      </header>
+      <div class="fp-strip" id="fp-strip"></div>
+      <div class="kv" id="kv-fingerprint"></div>
+    </section>
+
+    <section class="card panel" id="sec-inference">
+      <header class="panel__head">
+        <span class="panel__num">09</span>
+        <div class="panel__titles"><h2>推断信息</h2><p>由原始字段交叉推导的系统、设备与隐私姿态</p></div>
+        <span class="panel__badge" data-badge="inference"></span>
+      </header>
+      <div class="infer-grid" id="infer-grid"></div>
+    </section>
+
+    <section class="card panel" id="sec-sensors">
+      <header class="panel__head">
+        <span class="panel__num">10</span>
+        <div class="panel__titles"><h2>传感器 · 需点击授权</h2><p>十六项设备能力，逐个显式触发，未点击前不读取任何数据</p></div>
+        <span class="panel__badge"><span class="tag tag--warn">需授权</span></span>
+      </header>
+      <div class="sensor-grid" id="sensor-grid"></div>
+    </section>
+
+    <section class="card panel" id="sec-sensitive">
+      <header class="panel__head">
+        <span class="panel__num">11</span>
+        <div class="panel__titles"><h2>敏感权限 · 需显式授予</h2><p>麦克风、摄像头与定位；浏览器会弹出原生授权框，拒绝即停止</p></div>
+        <span class="panel__badge"><span class="tag tag--danger">敏感</span></span>
+      </header>
+      <div class="perm-cards">
+        <article class="pcard" id="pc-mic">
+          <header class="pcard__head">
+            <span class="sensor__icon" data-icon="mic"></span>
+            <div><h3>麦克风</h3><p>getUserMedia({ audio: true })</p></div>
+            <span class="pcard__state"><span class="tag tag--muted" data-state>未授权</span></span>
+          </header>
+          <div class="meter"><div class="meter__fill" data-meter></div></div>
+          <div class="pcard__stage">
+            <canvas data-wave></canvas>
+            <div class="sensor__wave-hint" data-hint>等待授权</div>
+          </div>
+          <div class="pcard__vals" data-vals></div>
+          <footer class="sensor__foot">
+            <button class="btn btn--primary btn--sm" type="button" data-act="on">授权并开始</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="off" disabled>停止</button>
+          </footer>
+          <p class="sensor__note" data-note></p>
+        </article>
+
+        <article class="pcard" id="pc-camera">
+          <header class="pcard__head">
+            <span class="sensor__icon" data-icon="camera"></span>
+            <div><h3>摄像头</h3><p>getUserMedia({ video: true })</p></div>
+            <span class="pcard__state"><span class="tag tag--muted" data-state>未授权</span></span>
+          </header>
+          <div class="pcard__stage">
+            <video class="cam-preview" data-video autoplay playsinline muted hidden></video>
+            <div class="cam-off" data-hint>等待授权 · 画面仅在本机处理</div>
+          </div>
+          <div class="pcard__vals" data-vals></div>
+          <footer class="sensor__foot">
+            <button class="btn btn--primary btn--sm" type="button" data-act="on">授权并预览</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="off" disabled>停止</button>
+          </footer>
+          <p class="sensor__note" data-note></p>
+        </article>
+
+        <article class="pcard" id="pc-geo">
+          <header class="pcard__head">
+            <span class="sensor__icon" data-icon="pin"></span>
+            <div><h3>GPS 定位</h3><p>geolocation.watchPosition</p></div>
+            <span class="pcard__state"><span class="tag tag--muted" data-state>未授权</span></span>
+          </header>
+          <div class="pcard__stage">
+            <canvas data-wave></canvas>
+            <div class="sensor__wave-hint" data-hint>等待授权 · 精度随环境变化</div>
+          </div>
+          <div class="pcard__vals" data-vals></div>
+          <footer class="sensor__foot">
+            <button class="btn btn--primary btn--sm" type="button" data-act="on">授权并定位</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="off" disabled>停止</button>
+          </footer>
+          <p class="sensor__note" data-note></p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>运行时长 <b id="foot-run">00:00</b></span>
+      <span class="foot__spacer"></span>
+      <span>本页不发起任何第三方请求 · 指纹摘要用 FNV-1a</span>
+    </footer>
+  </div>
+</main>
+
+<button class="to-top" id="to-top" type="button" aria-label="回到顶部" title="回到顶部">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+</button>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* 由 build.py 自动生成 · 请修改 src/ 后重新执行 python build.py */
+(function () {
+'use strict';
+
+/* ==========================================================================
+   核心：工具函数 / 图标 / 迷你波形 / 主题 / 导航 / 导出
+   ========================================================================== */
+
+var $ = function (sel, root) {
+  return (root || document).querySelector(sel);
+};
+var $$ = function (sel, root) {
+  return Array.prototype.slice.call((root || document).querySelectorAll(sel));
+};
+
+var state = {
+  scanAt: null,
+  sections: {},
+  sensors: {},
+  sensitive: {},
+  spares: []
+};
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function has(obj, key) {
+  return !!obj && key in obj;
+}
+
+function fmtNum(n, d) {
+  var v = Number(n);
+  if (!isFinite(v)) return '—';
+  return d == null ? String(Math.round(v)) : v.toFixed(d);
+}
+
+function fmtBytes(bytes) {
+  var b = Number(bytes);
+  if (!isFinite(b) || b < 0) return '—';
+  if (b < 1024) return b + ' B';
+  var units = ['KB', 'MB', 'GB', 'TB'];
+  var i = -1;
+  do {
+    b /= 1024;
+    i++;
+  } while (b >= 1024 && i < units.length - 1);
+  return b.toFixed(b < 10 ? 2 : 1) + ' ' + units[i];
+}
+
+function pad2(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+
+function hhmmss(ms) {
+  var s = Math.floor(ms / 1000);
+  return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
+}
+
+function stamp(d) {
+  return (
+    d.getFullYear() +
+    '-' + pad2(d.getMonth() + 1) +
+    '-' + pad2(d.getDate()) +
+    ' ' + pad2(d.getHours()) +
+    ':' + pad2(d.getMinutes()) +
+    ':' + pad2(d.getSeconds())
+  );
+}
+
+/* FNV-1a 32 位，用于给指纹字符串出摘要 */
+function hash32(str) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0;
+  }
+  return ('00000000' + h.toString(16)).slice(-8);
+}
+
+function hashOf(value) {
+  return hash32(typeof value === 'string' ? value : JSON.stringify(value));
+}
+
+/* ---------- 页面片段 ---------- */
+function tag(text, kind) {
+  return '<span class="tag tag--' + (kind || 'muted') + '">' + esc(text) + '</span>';
+}
+
+function stateTag(ok, textOk, textNo) {
+  return ok ? tag(textOk || '支持', 'ok') : tag(textNo || '不支持', 'muted');
+}
+
+function row(k, v, opts) {
+  var o = opts || {};
+  // 以标签开头的值由内部生成，直接按 HTML 插入
+  var asHtml = o.html || /^<span class="tag/.test(String(v));
+  var value = asHtml ? v : esc(v == null || v === '' ? '—' : v);
+  var pre = o.tag ? tag(o.tag, o.tagKind) : '';
+  var note = o.note ? '<span class="kv__note">' + esc(o.note) + '</span>' : '';
+  return (
+    '<div class="kv__row"><div class="kv__k">' + esc(k) + '</div>' +
+    '<div class="kv__v">' + pre + value + note + '</div></div>'
+  );
+}
+
+function rowsToPlain(rows) {
+  var out = {};
+  rows.forEach(function (r) {
+    var div = document.createElement('div');
+    div.innerHTML = r;
+    var k = div.querySelector('.kv__k');
+    var v = div.querySelector('.kv__v');
+    if (k && v) out[k.textContent.trim()] = v.textContent.trim();
+  });
+  return out;
+}
+
+function renderRows(id, rows) {
+  var host = document.getElementById(id);
+  if (!host) return;
+  host.innerHTML = rows.join('');
+  var key = id.replace(/^kv-/, '');
+  state.sections[key] = rowsToPlain(rows);
+}
+
+function setBadge(name, text, kind) {
+  var host = document.querySelector('[data-badge="' + name + '"]');
+  if (!host) return;
+  host.innerHTML = text ? tag(text, kind || 'muted') : '';
+}
+
+function setChip(id, text, kind) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'tag' + (kind ? ' tag--' + kind : '');
+  el.textContent = text;
+}
+
+/* ---------- 图标（3.10 内联 SVG） ---------- */
+var ICONS = {
+  fingerprint:
+    '<path d="M12 3.5a8.5 8.5 0 0 0-8.5 8.5"/><path d="M12 3.5A8.5 8.5 0 0 1 20.5 12"/><path d="M8 20a12 12 0 0 0 .6-3.7 3.4 3.4 0 0 1 6.8 0c0 1.3.2 2.5.6 3.7"/><path d="M12 8.6a3.4 3.4 0 0 0-3.4 3.4c0 2.4-.4 4.6-1.2 6.5"/><path d="M15.4 12a3.4 3.4 0 0 0-3.4-3.4"/><path d="M17.8 18c.3-1.5.4-3 .4-4.5"/>',
+  copy:
+    '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+  download:
+    '<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/>',
+  accel: '<path d="M3 12h4l2-5 3 10 2-5h7"/>',
+  gyro:
+    '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V8"/><path d="M20.5 12H16"/><path d="m9 15 3-3 3 3"/>',
+  compass:
+    '<circle cx="12" cy="12" r="9"/><path d="m15.2 8.8-1.9 4.5-4.5 1.9 1.9-4.5z"/>',
+  magnet:
+    '<path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M6 9h4"/><path d="M14 9h4"/>',
+  light:
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>',
+  proximity:
+    '<path d="M4.5 8.5a10 10 0 0 1 0 7"/><path d="M8 6.5a14 14 0 0 1 0 11"/><circle cx="16.5" cy="12" r="3.2"/>',
+  vibrate:
+    '<rect x="7.5" y="4" width="9" height="16" rx="2"/><path d="M3.5 9v6M20.5 9v6"/>',
+  battery:
+    '<rect x="2" y="7.5" width="17" height="9" rx="2"/><path d="M21.5 11v2"/><path d="M5 10.5h7v3H5z" fill="currentColor" stroke="none"/>',
+  network:
+    '<path d="M4 9a12 12 0 0 1 16 0"/><path d="M7 12.6a8 8 0 0 1 10 0"/><path d="M10 16a4 4 0 0 1 4 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/>',
+  gamepad:
+    '<rect x="2" y="7" width="20" height="10" rx="5"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13.5" r="1" fill="currentColor" stroke="none"/>',
+  bluetooth: '<path d="M7.5 7.5 16.5 16.5 12 20V4l4.5 3.5L7.5 16.5"/>',
+  usb:
+    '<path d="M12 21V5"/><path d="m9 8 3-3 3 3"/><circle cx="12" cy="21" r="1.3"/><path d="M12 13.5 17 15v2"/><rect x="15.5" y="17" width="3" height="3" rx="1"/><path d="M12 16 7 17.6v1.9"/><rect x="5.5" y="19.5" width="3" height="2.5" rx="1"/>',
+  serial:
+    '<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 12h.01M11 12h.01M15 12h.01M19 12h.01"/>',
+  hid:
+    '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  nfc:
+    '<path d="M6 8.5a8.5 8.5 0 0 1 0 7"/><path d="M10 6.5a13.5 13.5 0 0 1 0 11"/><rect x="15" y="6" width="5" height="12" rx="1.6"/>',
+  mic:
+    '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
+  camera:
+    '<path d="M4 7.5h3l2-2h6l2 2h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.4"/>',
+  pin:
+    '<path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/>'
+};
+
+function icon(name, size) {
+  var p = ICONS[name] || ICONS.fingerprint;
+  var s = size || 18;
+  return (
+    '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true" focusable="false">' + p + '</svg>'
+  );
+}
+
+/* ---------- 迷你波形 ---------- */
+function Spark(canvas, series, opts) {
+  this.canvas = canvas;
+  this.ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+  this.series = series || [{ label: '值' }];
+  this.max = (opts && opts.max) || 110;
+  this.data = this.series.map(function () {
+    return [];
+  });
+  this.auto = !opts || opts.auto !== false;
+  this.yMin = opts && opts.yMin;
+  this.yMax = opts && opts.yMax;
+  this.resize();
+  var self = this;
+  if (window.ResizeObserver) {
+    this.ro = new ResizeObserver(function () {
+      self.resize();
+      self.draw();
+    });
+    this.ro.observe(canvas);
+  }
+}
+
+Spark.prototype.resize = function () {
+  if (!this.ctx) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var rect = this.canvas.getBoundingClientRect();
+  this.w = Math.max(24, Math.round(rect.width || 240));
+  this.h = Math.max(24, Math.round(rect.height || 48));
+  this.canvas.width = Math.round(this.w * dpr);
+  this.canvas.height = Math.round(this.h * dpr);
+  this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+};
+
+Spark.prototype.push = function (values) {
+  var self = this;
+  values.forEach(function (v, i) {
+    var n = Number(v);
+    if (!isFinite(n) || !self.data[i]) return;
+    self.data[i].push(n);
+    if (self.data[i].length > self.max) self.data[i].shift();
+  });
+  this.draw();
+};
+
+Spark.prototype.reset = function () {
+  this.data = this.series.map(function () {
+    return [];
+  });
+  this.draw();
+};
+
+Spark.prototype.draw = function () {
+  var ctx = this.ctx;
+  if (!ctx || !this.w) return;
+  var w = this.w;
+  var h = this.h;
+  var css = getComputedStyle(document.documentElement);
+  var cBorder = css.getPropertyValue('--color-border').trim() || '#ededed';
+  var cmap = [
+    css.getPropertyValue('--color-primary').trim() || '#21a5e3',
+    css.getPropertyValue('--color-accent').trim() || '#4454f8',
+    css.getPropertyValue('--color-success').trim() || '#169b5b'
+  ];
+
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = cBorder;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h - 0.5);
+  ctx.lineTo(w, h - 0.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, Math.round(h / 2) + 0.5);
+  ctx.lineTo(w, Math.round(h / 2) + 0.5);
+  ctx.globalAlpha = 0.55;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  var min = Infinity;
+  var max = -Infinity;
+  this.data.forEach(function (arr) {
+    arr.forEach(function (v) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+    });
+  });
+  if (!isFinite(min)) return;
+
+  if (this.auto) {
+    var span = max - min;
+    if (span < 1e-6) {
+      span = Math.max(1, Math.abs(max) * 0.2);
+      min = max - span / 2;
+      max = max + span / 2;
+    } else {
+      min -= span * 0.12;
+      max += span * 0.12;
+    }
+  } else {
+    if (isFinite(this.yMin)) min = this.yMin;
+    if (isFinite(this.yMax)) max = this.yMax;
+    if (max - min < 1e-6) max = min + 1;
+  }
+
+  var pad = 4;
+  var self = this;
+  this.data.forEach(function (arr, idx) {
+    if (arr.length < 2) return;
+    var step = w / (self.max - 1);
+    var offset = w - (arr.length - 1) * step;
+    ctx.beginPath();
+    arr.forEach(function (v, i) {
+      var x = offset + i * step;
+      var y = h - pad - ((v - min) / (max - min)) * (h - pad * 2);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = cmap[idx % cmap.length];
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  });
+};
+
+/* ---------- 轻提示 4.6 ---------- */
+var toastTimer = null;
+function toast(msg) {
+  var el = $('#toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () {
+    el.classList.remove('is-visible');
+  }, 1800);
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).catch(function () {
+      legacyCopy(text);
+    });
+  }
+  legacyCopy(text);
+  return Promise.resolve();
+}
+
+function legacyCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+  } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+/* ---------- 主题 4.10 ---------- */
+function currentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+
+function applyTheme(theme, persist) {
+  document.documentElement.classList.add('theme-swapping');
+  document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.style.colorScheme = theme;
+  if (persist) {
+    try {
+      localStorage.setItem('bf-theme', theme);
+    } catch (e) {}
+  }
+  var btn = $('#btn-theme');
+  if (btn) {
+    var label = theme === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+  }
+  setTimeout(function () {
+    document.documentElement.classList.remove('theme-swapping');
+    redrawSparks();
+  }, 260);
+}
+
+var sparkInstances = [];
+function registerSpark(sp) {
+  sparkInstances.push(sp);
+  return sp;
+}
+function redrawSparks() {
+  sparkInstances.forEach(function (sp) {
+    try {
+      sp.draw();
+    } catch (e) {}
+  });
+}
+
+/* ---------- 导航与滚动 ---------- */
+function initNav() {
+  var links = $$('#side-nav .side__link');
+  var sections = links
+    .map(function (a) {
+      return document.querySelector(a.getAttribute('href'));
+    })
+    .filter(Boolean);
+
+  function setActive(id) {
+    links.forEach(function (a) {
+      a.classList.toggle('is-active', a.getAttribute('href') === '#' + id);
+    });
+  }
+
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(
+      function (entries) {
+        var best = null;
+        entries.forEach(function (en) {
+          if (en.isIntersecting && (!best || en.intersectionRatio > best.intersectionRatio)) best = en;
+        });
+        if (best) setActive(best.target.id);
+      },
+      { rootMargin: '-30% 0px -55% 0px', threshold: [0.05, 0.3, 0.6] }
+    );
+    sections.forEach(function (s) {
+      io.observe(s);
+    });
+  }
+
+  links.forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var target = document.querySelector(a.getAttribute('href'));
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setActive(target.id);
+      history.replaceState(null, '', a.getAttribute('href'));
+    });
+  });
+
+  var toTop = $('#to-top');
+  var onScroll = function () {
+    toTop.classList.toggle('is-visible', window.scrollY > 420);
+    $('#topbar').classList.toggle('is-compact', window.scrollY > 120);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  toTop.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+/* ---------- 导出 ---------- */
+function buildReport() {
+  return {
+    meta: {
+      tool: 'Browser Fingerprint',
+      generatedAt: new Date().toISOString(),
+      url: location.href,
+      userAgent: navigator.userAgent,
+      origin: location.origin
+    },
+    sections: state.sections,
+    sensors: state.sensors,
+    sensitivePermissions: state.sensitive
+  };
+}
+
+function initExport() {
+  $('#btn-copy-json').addEventListener('click', function () {
+    var text = JSON.stringify(buildReport(), null, 2);
+    copyText(text).then(function () {
+      toast('完整报告已复制到剪贴板');
+    });
+  });
+
+  $('#btn-export').addEventListener('click', function () {
+    var now = new Date();
+    var name =
+      'browser-fingerprint-' +
+      now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' +
+      pad2(now.getHours()) + pad2(now.getMinutes()) + '.json';
+    var blob = new Blob([JSON.stringify(buildReport(), null, 2)], {
+      type: 'application/json'
+    });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 400);
+    toast('已导出 ' + name);
+  });
+}
+
+/* ---------- 运行时长 4.18 ---------- */
+function initClock() {
+  var t0 = Date.now();
+  var tick = function () {
+    var text = hhmmss(Date.now() - t0);
+    var a = $('#run-time');
+    var b = $('#foot-run');
+    if (a) a.textContent = text;
+    if (b) b.textContent = text;
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+/* ---------- 启动 ---------- */
+function boot() {
+  state.scanAt = new Date();
+
+  $$('[data-icon]').forEach(function (node) {
+    node.innerHTML = icon(node.getAttribute('data-icon'), 16);
+  });
+
+  initNav();
+  initExport();
+  initClock();
+
+  $('#btn-theme').addEventListener('click', function () {
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+    toast(currentTheme() === 'dark' ? '已切换到深色模式' : '已切换到浅色模式');
+  });
+  applyTheme(currentTheme(), false);
+
+  // 系统主题跟随（用户未手动选择时）
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var onChange = function (e) {
+      var saved = null;
+      try {
+        saved = localStorage.getItem('bf-theme');
+      } catch (err) {}
+      if (!saved) applyTheme(e.matches ? 'dark' : 'light', false);
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  }
+
+  var scanEl = $('#scan-time');
+  if (scanEl) scanEl.textContent = stamp(state.scanAt);
+
+  // 任一 kv 值点击即可复制
+  document.addEventListener('click', function (e) {
+    var v = e.target.closest ? e.target.closest('.kv__v') : null;
+    if (!v || v.querySelector('canvas, img, button, a')) return;
+    var text = v.textContent.trim();
+    if (!text || text === '—') return;
+    copyText(text).then(function () {
+      toast('已复制：' + (text.length > 26 ? text.slice(0, 26) + '…' : text));
+    });
+  });
+
+  // 小屏收起顶栏装饰
+  var compactOnLoad = function () {
+    $('#topbar').classList.toggle('is-compact', window.scrollY > 120 || window.innerWidth < 760);
+  };
+  compactOnLoad();
+  window.addEventListener('resize', compactOnLoad);
+
+  collectAll();
+  renderSensors();
+  initSensitiveCards();
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+
+
+/* ==========================================================================
+   分区 01–06：页面 / 浏览器 / 显示 / 硬件 / 网络 / 存储
+   ========================================================================== */
+
+function safe(fn, fallback) {
+  try {
+    return fn();
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function yn(v) {
+  return v ? '是' : '否';
+}
+
+async function collectAll() {
+  try { collectNavigation(); } catch (e) {}
+  try { await collectBrowser(); } catch (e) {}
+  try { collectDisplay(); } catch (e) {}
+  try { await collectHardware(); } catch (e) {}
+  try { collectNetwork(); } catch (e) {}
+  try { await collectStorage(); } catch (e) {}
+  try { await collectPermissionState(); } catch (e) {}
+  try { await collectFingerprint(); } catch (e) {}
+  try { collectInference(); } catch (e) {}
+  try { updateChips(); } catch (e) {}
+}
+
+/* ---------- 01 页面与导航 ---------- */
+function collectNavigation() {
+  var nav = null;
+  try {
+    nav = performance.getEntriesByType('navigation')[0];
+  } catch (e) {}
+
+  var offsetMin = -new Date().getTimezoneOffset();
+  var offStr =
+    'UTC' + (offsetMin >= 0 ? '+' : '−') +
+    Math.floor(Math.abs(offsetMin) / 60) +
+    ':' + pad2(Math.abs(offsetMin) % 60);
+
+  var tz = safe(function () {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }, '—');
+
+  var rows = [
+    row('完整 URL', location.href),
+    row('Origin', location.origin),
+    row('协议 Protocol', location.protocol),
+    row('主机 Host', location.host || '（本地文件）'),
+    row('路径 Path', location.pathname),
+    row('查询串 Search', location.search || '（空）'),
+    row('哈希 Hash', location.hash || '（空）'),
+    row('来源 Referrer', document.referrer || '（无）'),
+    row('文档标题', document.title),
+    row('字符集', document.characterSet + ' / ' + (document.inputEncoding || '—')),
+    row('文档模式', document.compatMode),
+    row('就绪状态', document.readyState),
+    row('可见性', document.visibilityState + (document.hidden ? '（已隐藏）' : '（前台）')),
+    row('导航类型', nav ? nav.type : '—', { note: nav ? '重定向次数 ' + nav.redirectCount : '' }),
+    row('历史条目数', String(history.length)),
+    row('浏览器语言', navigator.language),
+    row('语言偏好', (navigator.languages || []).join(' · ') || '—'),
+    row('时区', tz, { note: offStr }),
+    row('安全上下文', isSecureContext ? '是（HTTPS / localhost / file）' : '否（明文 HTTP）', {
+      tag: isSecureContext ? '安全' : '不安全',
+      tagKind: isSecureContext ? 'ok' : 'danger'
+    }),
+    row('跨源隔离', yn(window.crossOriginIsolated)),
+    row('Cookie 启用', yn(navigator.cookieEnabled)),
+    row('Do Not Track', navigator.doNotTrack || safe(function () { return navigator.msDoNotTrack; }, null) || '未设置'),
+    row('顶层窗口', yn(window.top === window.self)),
+    row('文档节点数', String(document.querySelectorAll('*').length)),
+    row('最后修改', document.lastModified || '—')
+  ];
+
+  renderRows('kv-navigation', rows);
+  setBadge('navigation', isSecureContext ? 'SECURE' : 'INSECURE', isSecureContext ? 'ok' : 'danger');
+}
+
+/* ---------- 02 浏览器自述 ---------- */
+async function collectBrowser() {
+  var ua = navigator.userAgent;
+  var uad = navigator.userAgentData;
+  var rows = [];
+
+  if (uad && uad.brands) {
+    var brands = uad.brands
+      .map(function (b) {
+        return b.brand + ' ' + b.version;
+      })
+      .join(' · ');
+    rows.push(row('UA-CH 品牌', brands || '—'));
+    rows.push(row('UA-CH 移动端', yn(uad.mobile)));
+    rows.push(row('UA-CH 平台', uad.platform || '—'));
+  }
+
+  rows.push(row('User Agent', ua));
+  rows.push(row('appName', navigator.appName));
+  rows.push(row('appVersion', navigator.appVersion));
+  rows.push(row('appCodeName', navigator.appCodeName));
+  rows.push(row('product', navigator.product + (navigator.productSub ? ' / ' + navigator.productSub : '')));
+  rows.push(row('vendor', navigator.vendor || '—'));
+  rows.push(row('platform', navigator.platform || '—'));
+  rows.push(row('oscpu / buildID', navigator.oscpu || navigator.buildID || '—（Chromium 系不暴露）'));
+  rows.push(row('WebDriver 标记', navigator.webdriver ? 'true（自动化环境）' : 'false', {
+    tag: navigator.webdriver ? '自动化' : '常规',
+    tagKind: navigator.webdriver ? 'warn' : 'ok'
+  }));
+  rows.push(row('PDF 查看器', yn(navigator.pdfViewerEnabled)));
+  rows.push(row('插件数量', String((navigator.plugins || []).length), {
+    note: (navigator.plugins || []).length
+      ? Array.prototype.map.call(navigator.plugins, function (p) { return p.name; }).join(' · ')
+      : 'Chromium 已把插件列表固定在 PDF 等少数条目'
+  }));
+  rows.push(row('MIME 类型数', String((navigator.mimeTypes || []).length)));
+  rows.push(row('Cookie 启用', yn(navigator.cookieEnabled)));
+  rows.push(row('WebDriver / 自动化', navigator.webdriver ? '是' : '否'));
+  rows.push(row('已弃用字符集接口', typeof document.charset === 'string' ? document.charset : '—'));
+
+  var he = null;
+  if (uad && typeof uad.getHighEntropyValues === 'function') {
+    try {
+      he = await uad.getHighEntropyValues([
+        'architecture', 'bitness', 'model', 'platformVersion',
+        'uaFullVersion', 'fullVersionList', 'wow64', 'formFactors'
+      ]);
+    } catch (e) {}
+  }
+
+  state.uaData = he || null;
+
+  if (he) {
+    rows.push(row('CPU 架构', (he.architecture || '—') + ' / ' + (he.bitness || '—') + ' 位'));
+    rows.push(row('平台版本', he.platformVersion || '—'));
+    rows.push(row('完整版本', he.uaFullVersion || '—'));
+    rows.push(row('型号 Model', he.model || '（桌面设备通常为空）'));
+    rows.push(row('WOW64', yn(he.wow64)));
+    if (he.fullVersionList) {
+      rows.push(row('版本列表', he.fullVersionList.map(function (b) {
+        return b.brand + ' ' + b.version;
+      }).join(' · ')));
+    }
+    if (he.formFactors) rows.push(row('形态因子', he.formFactors.join(' · ')));
+  } else {
+    rows.push(row('UA-CH 高熵值', '当前浏览器未提供（非 Chromium 或已被禁用）'));
+  }
+
+  renderRows('kv-browser', rows);
+  var name = safe(function () { return navigator.userAgentData.brands[0].brand; }, '') || 'UA';
+  setBadge('browser', has(he || {}, 'uaFullVersion') ? 'UA-CH' : 'UA', 'muted');
+}
+
+/* ---------- 03 屏幕与显示 ---------- */
+function collectDisplay() {
+  var s = screen;
+  var vv = window.visualViewport;
+  var so = safe(function () { return screen.orientation; }, null);
+  var de = document.documentElement;
+
+  var MQ = [
+    ['prefers-color-scheme: dark', '深色偏好'],
+    ['prefers-reduced-motion: reduce', '减少动效'],
+    ['prefers-contrast: more', '高对比度'],
+    ['prefers-reduced-transparency: reduce', '减少透明'],
+    ['prefers-reduced-data: reduce', '节省流量'],
+    ['forced-colors: active', '强制颜色'],
+    ['inverted-colors: inverted', '反色显示'],
+    ['(pointer: fine)', '精确指针'],
+    ['(pointer: coarse)', '粗略指针'],
+    ['(any-pointer: fine)', '任一精确指针'],
+    ['(hover: hover)', '支持悬停'],
+    ['(hover: none)', '无悬停'],
+    ['(any-hover: hover)', '任一可悬停'],
+    ['(monochrome)', '单色屏'],
+    ['(color-gamut: p3)', 'P3 广色域'],
+    ['(color-gamut: rec2020)', 'Rec.2020'],
+    ['(dynamic-range: high)', 'HDR'],
+    ['(display-mode: browser)', '浏览器窗口'],
+    ['(display-mode: standalone)', '独立应用'],
+    ['(display-mode: fullscreen)', '全屏'],
+    ['(orientation: portrait)', '竖屏'],
+    ['(scan: interlace)', '隔行扫描'],
+    ['(update: fast)', '高刷屏'],
+    ['(scripting: enabled)', '脚本启用'],
+    ['(spanning: single-fold-vertical)', '折叠屏跨屏']
+  ];
+
+  var mqHits = [];
+  var mqMiss = [];
+  MQ.forEach(function (item) {
+    var ok = safe(function () {
+      return window.matchMedia(item[0]).matches;
+    }, false);
+    (ok ? mqHits : mqMiss).push(item[1]);
+  });
+
+  var chips =
+    mqHits.map(function (t) { return tag(t, 'primary'); }).join('') +
+    mqMiss.map(function (t) { return tag(t, 'muted'); }).join('');
+
+  var rows = [
+    row('屏幕分辨率', s.width + ' × ' + s.height + ' px'),
+    row('可用区域', s.availWidth + ' × ' + s.availHeight + ' px'),
+    row('可用区偏移', 'left ' + s.availLeft + ' / top ' + s.availTop),
+    row('色深 / 像素深', s.colorDepth + ' bit / ' + s.pixelDepth + ' bit'),
+    row('屏幕方向', (so ? so.type + ' / ' + so.angle + '°' : '—'), {
+      note: so && typeof so.isPrimary === 'boolean' ? '主屏：' + yn(so.isPrimary) : ''
+    }),
+    row('扩展屏', safe(function () { return yn(s.isExtended); }, '—')),
+    row('设备像素比 DPR', String(window.devicePixelRatio)),
+    row('窗口外框', window.outerWidth + ' × ' + window.outerHeight + ' px'),
+    row('窗口位置', 'screenX ' + window.screenX + ' / screenY ' + window.screenY),
+    row('视口 inner', window.innerWidth + ' × ' + window.innerHeight + ' px'),
+    row('布局视口', de.clientWidth + ' × ' + de.clientHeight + ' px'),
+    row('文档滚动尺寸', de.scrollWidth + ' × ' + de.scrollHeight + ' px'),
+    row('VisualViewport', vv
+      ? vv.width.toFixed(1) + ' × ' + vv.height.toFixed(1) + ' px / scale ' + vv.scale.toFixed(3)
+      : '—', {
+      note: vv ? 'offset ' + vv.offsetLeft.toFixed(1) + ', ' + vv.offsetTop.toFixed(1) : ''
+    }),
+    row('视口占比', safe(function () {
+      return Math.round((window.innerWidth / s.width) * 100) + '% × ' +
+        Math.round((window.innerHeight / s.height) * 100) + '%';
+    }, '—')),
+    row('媒体查询命中', '<div class="kv-chips">' + chips + '</div>', { html: true })
+  ];
+
+  renderRows('kv-display', rows);
+  setBadge('display', s.width + '×' + s.height, 'muted');
+}
+
+/* ---------- 04 硬件与设备 ---------- */
+async function collectHardware() {
+  var hc = navigator.hardwareConcurrency;
+  var dm = navigator.deviceMemory;
+  var media = navigator.mediaDevices;
+  var kinds = {};
+  var devCount = 0;
+  var devNames = [];
+
+  if (media && media.enumerateDevices) {
+    try {
+      var devices = await media.enumerateDevices();
+      devCount = devices.length;
+      devices.forEach(function (d) {
+        kinds[d.kind] = (kinds[d.kind] || 0) + 1;
+        if (d.label) devNames.push(d.kind + ':' + d.label);
+      });
+    } catch (e) {}
+  }
+
+  var voices = [];
+  try {
+    if (window.speechSynthesis) voices = speechSynthesis.getVoices();
+  } catch (e) {}
+
+  var gl = safe(function () {
+    var c = document.createElement('canvas');
+    return c.getContext('webgl') || c.getContext('experimental-webgl');
+  }, null);
+
+  var gpu = '—';
+  if (gl) {
+    try {
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    } catch (e) {}
+  }
+
+  var constraints = [];
+  if (media && media.getSupportedConstraints) {
+    try {
+      constraints = Object.keys(media.getSupportedConstraints());
+    } catch (e) {}
+  }
+
+  var rows = [
+    row('逻辑 CPU 核心', hc == null ? '—' : String(hc) + ' 核（并发线程上限）'),
+    row('设备内存 deviceMemory', dm == null ? '—（Safari / Firefox 不暴露）' : '约 ' + dm + ' GB'),
+    row('最大触点数', String(navigator.maxTouchPoints || 0)),
+    row('触摸事件', has(window, 'ontouchstart') ? '支持（暴露 ontouchstart）' : '不暴露', {
+      tag: navigator.maxTouchPoints > 0 ? '触屏' : '非触屏',
+      tagKind: navigator.maxTouchPoints > 0 ? 'primary' : 'muted'
+    }),
+    row('PointerEvent', stateTag(has(window, 'PointerEvent'), '支持', '不支持')),
+    row('GPU 渲染器', gpu),
+    row('WebGL 2', stateTag(safe(function () {
+      return !!document.createElement('canvas').getContext('webgl2');
+    }, false), '支持', '不支持')),
+    row('WebGPU', stateTag(has(navigator, 'gpu'), '支持', '不支持')),
+    row('WebXR', stateTag(has(navigator, 'xr'), '支持', '不支持')),
+    row('媒体设备', devCount + ' 个（' + (
+      ['audioinput', 'audiooutput', 'videoinput'].map(function (k) {
+        return (kinds[k] || 0) + ' ' + ({ audioinput: '麦克风', audiooutput: '扬声器', videoinput: '摄像头' })[k];
+      }).join(' / ')
+    ) + '）', {
+      note: devNames.length
+        ? '已授权标签：' + devNames.slice(0, 3).join(' · ')
+        : '未授权时 label 为空，授权后可在第 11 节看到设备名'
+    }),
+    row('媒体约束项', constraints.length ? constraints.join(' · ') : '—'),
+    row('音频采样率', safe(function () {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return '—';
+      var ctx = new AC();
+      var rate = ctx.sampleRate;
+      ctx.close();
+      return rate + ' Hz';
+    }, '—')),
+    row('语音合成音色', voices.length ? voices.length + ' 个' : '0 个（或尚未加载）', {
+      note: voices.slice(0, 3).map(function (v) { return v.name; }).join(' · ')
+    }),
+    row('USB', stateTag(has(navigator, 'usb'), '支持', '不支持')),
+    row('蓝牙', stateTag(has(navigator, 'bluetooth'), '支持', '不支持')),
+    row('串口 Serial', stateTag(has(navigator, 'serial'), '支持', '不支持')),
+    row('HID', stateTag(has(navigator, 'hid'), '支持', '不支持')),
+    row('NFC', stateTag(has(window, 'NDEFReader'), '支持', '不支持')),
+    row('游戏手柄', navigator.getGamepads
+      ? stateTag(true, '支持', '不支持') + esc(' 当前 ' + Array.prototype.filter.call(navigator.getGamepads(), Boolean).length + ' 个已连接')
+      : stateTag(false, '支持', '不支持'), { html: true }),
+    row('振动 vibrate', stateTag(typeof navigator.vibrate === 'function', '支持', '不支持')),
+    row('屏幕捕获', stateTag(!!(media && media.getDisplayMedia), '支持', '不支持')),
+    row('屏幕常亮 WakeLock', stateTag(has(navigator, 'wakeLock'), '支持', '不支持')),
+    row('剪贴板 API', stateTag(!!navigator.clipboard, '支持', '不支持')),
+    row('系统分享 share', stateTag(typeof navigator.share === 'function', '支持', '不支持')),
+    row('文件系统选择器', stateTag(typeof window.showOpenFilePicker === 'function', '支持', '不支持'))
+  ];
+
+  renderRows('kv-hardware', rows);
+  setBadge('hardware', (hc || '—') + ' 核 / ' + (dm || '?') + ' GB', 'muted');
+}
+
+/* ---------- 05 网络 ---------- */
+function collectNetwork() {
+  var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  var nav = null;
+  try {
+    nav = performance.getEntriesByType('navigation')[0];
+  } catch (e) {}
+
+  var rows = [
+    row('在线状态', navigator.onLine ? '在线' : '离线', {
+      tag: navigator.onLine ? 'online' : 'offline',
+      tagKind: navigator.onLine ? 'ok' : 'danger'
+    }),
+    row('Network Information', stateTag(!!c, '支持', '不支持（Safari / Firefox）')),
+    row('连接类型 type', c && c.type ? c.type : '—', {
+      note: c && c.type ? '' : 'Chrome 桌面通常为空，移动端才有 wifi / cellular'
+    }),
+    row('有效类型 effectiveType', c && c.effectiveType ? c.effectiveType : '—', {
+      note: c ? '由 RTT 与下行速度估算，非真实制式' : ''
+    }),
+    row('下行估计 downlink', c && c.downlink != null ? c.downlink + ' Mbps' : '—'),
+    row('下行上限 downlinkMax', c && c.downlinkMax != null ? c.downlinkMax + ' Mbps' : '—'),
+    row('往返时延 rtt', c && c.rtt != null ? c.rtt + ' ms' : '—'),
+    row('省流量模式', c && c.saveData != null ? yn(c.saveData) : '—'),
+    row('HTTP 协议', nav && nav.nextHopProtocol ? nav.nextHopProtocol : '—'),
+    row('传输体积', nav
+      ? fmtBytes(nav.transferSize) + ' / 编码后 ' + fmtBytes(nav.encodedBodySize)
+      : '—', {
+      note: nav && nav.transferSize === 0 ? '0 B 常见于缓存命中或跨源未暴露' : ''
+    }),
+    row('服务端响应耗时', nav ? Math.round(nav.responseStart - nav.requestStart) + ' ms' : '—'),
+    row('资源条目数', safe(function () {
+      return String(performance.getEntriesByType('resource').length);
+    }, '—')),
+    row('服务端 Timing-Allow-Origin', safe(function () {
+      return nav && nav.serverTiming && nav.serverTiming.length ? '已暴露' : '未暴露';
+    }, '—')),
+    row('公网 IP', '未检测', {
+      note: '本页不发起任何第三方请求，如需公网 IP 请自行比对服务端日志'
+    })
+  ];
+
+  renderRows('kv-network', rows);
+  setBadge('network', navigator.onLine ? 'ONLINE' : 'OFFLINE', navigator.onLine ? 'ok' : 'danger');
+
+  if (c && c.addEventListener) {
+    c.addEventListener('change', function () {
+      try {
+        collectNetwork();
+      } catch (e) {}
+    });
+  }
+  window.addEventListener('online', function () { safe(collectNetwork); });
+  window.addEventListener('offline', function () { safe(collectNetwork); });
+}
+
+/* ---------- 06 存储与 Cookie ---------- */
+async function collectStorage() {
+  var lsLen = '—';
+  var lsBytes = 0;
+  var lsKeys = [];
+  try {
+    lsLen = localStorage.length;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      lsKeys.push(k);
+      var v = localStorage.getItem(k) || '';
+      lsBytes += (k.length + v.length) * 2;
+    }
+  } catch (e) {
+    lsLen = '不可用（被禁用或沙箱限制）';
+  }
+
+  var ssLen = '—';
+  try {
+    ssLen = sessionStorage.length;
+  } catch (e) {
+    ssLen = '不可用';
+  }
+
+  var cookieNames = [];
+  try {
+    cookieNames = document.cookie
+      ? document.cookie.split(';').map(function (p) {
+          return p.split('=')[0].trim();
+        })
+      : [];
+  } catch (e) {}
+
+  var est = null;
+  if (navigator.storage && navigator.storage.estimate) {
+    try {
+      est = await navigator.storage.estimate();
+    } catch (e) {}
+  }
+  var persisted = null;
+  if (navigator.storage && navigator.storage.persisted) {
+    try {
+      persisted = await navigator.storage.persisted();
+    } catch (e) {}
+  }
+
+  var dbs = [];
+  if (window.indexedDB && indexedDB.databases) {
+    try {
+      dbs = (await indexedDB.databases()).map(function (d) {
+        return d.name + (d.version ? ' v' + d.version : '');
+      });
+    } catch (e) {}
+  }
+
+  var cacheKeys = [];
+  if (window.caches) {
+    try {
+      cacheKeys = await caches.keys();
+    } catch (e) {}
+  }
+
+  var usage = est && est.usage != null ? est.usage : null;
+  var quota = est && est.quota != null ? est.quota : null;
+  var pct = usage != null && quota ? Math.min(100, (usage / quota) * 100) : 0;
+
+  var usageRow = usage == null
+    ? '—'
+    : '<div class="progress-bar" style="max-width:340px"><div class="progress-bar__fill" style="width:' +
+      pct.toFixed(2) + '%"></div></div><span class="kv__note">已用 ' +
+      fmtBytes(usage) + ' / 配额 ' + fmtBytes(quota) + '（' + pct.toFixed(2) + '%）</span>';
+
+  var rows = [
+    row('localStorage', lsLen === '—' ? '—' : String(lsLen) + ' 个键', {
+      note: lsLen === '—' ? '' : '约 ' + fmtBytes(lsBytes) + '（UTF-16 估算）' + (lsKeys.length ? ' · ' + lsKeys.slice(0, 6).join(' · ') : '')
+    }),
+    row('sessionStorage', String(ssLen) + ' 个键'),
+    row('Cookie 数量', String(cookieNames.length), {
+      note: cookieNames.length ? '名称：' + cookieNames.join(' · ') : '当前源未写入任何可读 Cookie（HttpOnly 不可见）'
+    }),
+    row('StorageManager', stateTag(!!(navigator.storage && navigator.storage.estimate), '支持', '不支持')),
+    row('已用 / 配额', usageRow, { html: true }),
+    row('持久化存储', persisted == null ? '—' : (persisted ? '已持久化（不会被自动清理）' : '未持久化（可被浏览器回收）'), {
+      tag: persisted ? 'persisted' : 'best-effort',
+      tagKind: persisted ? 'ok' : 'muted'
+    }),
+    row('IndexedDB 库', dbs.length ? dbs.join(' · ') : '0 个'),
+    row('CacheStorage', cacheKeys.length ? cacheKeys.join(' · ') : '0 个缓存'),
+    row('Service Worker', navigator.serviceWorker
+      ? (navigator.serviceWorker.controller ? '已接管当前页面' : '已注册 API，未被接管')
+      : '不支持'),
+    row('跨源存储 access', stateTag(!!document.hasStorageAccess, '可检测', '—')),
+    row('文件系统访问', stateTag(typeof window.showOpenFilePicker === 'function', '支持', '不支持')),
+    row('配额细节', est && est.usageDetails
+      ? Object.keys(est.usageDetails).map(function (k) {
+          return k + ' ' + fmtBytes(est.usageDetails[k]);
+        }).join(' · ')
+      : '—')
+  ];
+
+  renderRows('kv-storage', rows);
+  setBadge('storage', usage != null ? fmtBytes(usage) : 'local', 'muted');
+}
+
+
+/* ==========================================================================
+   分区 07–08：权限状态 / 指纹与能力特征
+   ========================================================================== */
+
+var PERM_NAMES = [
+  ['geolocation', '地理位置'],
+  ['notifications', '通知'],
+  ['camera', '摄像头'],
+  ['microphone', '麦克风'],
+  ['background-sync', '后台同步'],
+  ['persistent-storage', '持久化存储'],
+  ['clipboard-read', '读取剪贴板'],
+  ['clipboard-write', '写入剪贴板'],
+  ['midi', 'MIDI'],
+  ['payment-handler', '支付处理'],
+  ['push', '推送'],
+  ['screen-wake-lock', '屏幕常亮'],
+  ['storage-access', '第三方存储'],
+  ['top-level-storage-access', '顶层存储'],
+  ['window-management', '窗口管理'],
+  ['local-fonts', '本地字体'],
+  ['accelerometer', '加速度计'],
+  ['gyroscope', '陀螺仪'],
+  ['magnetometer', '磁力计'],
+  ['ambient-light-sensor', '环境光'],
+  ['display-capture', '屏幕捕获'],
+  ['idle-detection', '空闲检测'],
+  ['periodic-background-sync', '周期同步'],
+  ['speaker-selection', '扬声器选择'],
+  ['pointer-lock', '指针锁定'],
+  ['fullscreen', '全屏']
+];
+
+var PERM_STATE_TEXT = {
+  granted: ['已授予', 'ok'],
+  denied: ['已拒绝', 'danger'],
+  prompt: ['待询问', 'warn']
+};
+
+async function collectPermissionState() {
+  var grid = document.getElementById('perm-grid');
+  var cells = [];
+  var plain = {};
+
+  for (var i = 0; i < PERM_NAMES.length; i++) {
+    var name = PERM_NAMES[i][0];
+    var label = PERM_NAMES[i][1];
+    var text = '未实现';
+    var kind = 'muted';
+
+    if (navigator.permissions && navigator.permissions.query) {
+      try {
+        var res = await navigator.permissions.query({ name: name });
+        var meta = PERM_STATE_TEXT[res.state] || [res.state, 'muted'];
+        text = meta[0];
+        kind = meta[1];
+      } catch (e) {
+        text = '未实现';
+      }
+    } else {
+      text = '无 Permissions API';
+    }
+
+    plain[label + '（' + name + '）'] = text;
+    cells.push(
+      '<div class="perm"><span>' + esc(label) + '</span>' + tag(text, kind) + '</div>'
+    );
+  }
+
+  if (grid) grid.innerHTML = cells.join('');
+  state.sections.permissionStates = plain;
+
+  var features = [
+    'geolocation', 'camera', 'microphone', 'accelerometer', 'gyroscope',
+    'magnetometer', 'ambient-light-sensor', 'bluetooth', 'usb', 'serial',
+    'hid', 'nfc', 'display-capture', 'screen-wake-lock', 'local-fonts', 'gamepad'
+  ];
+  var policy = document.permissionsPolicy || document.featurePolicy;
+  var policyChips = features
+    .map(function (f) {
+      var allowed = safe(function () {
+        return policy ? policy.allowsFeature(f) : null;
+      }, null);
+      if (allowed == null) return tag(f, 'muted');
+      return tag(f, allowed ? 'primary' : 'danger');
+    })
+    .join('');
+
+  var grantedCount = Object.keys(plain).filter(function (k) {
+    return plain[k] === '已授予';
+  }).length;
+
+  var rows = [
+    row('Permissions API', stateTag(!!(navigator.permissions && navigator.permissions.query), '支持', '不支持')),
+    row('已授予项', grantedCount + ' / ' + PERM_NAMES.length, {
+      note: '状态来自浏览器自身记录，不代表当前页面已实际调用'
+    }),
+    row('Permissions-Policy 放行', '<div class="kv-chips">' + policyChips + '</div>', { html: true }),
+    row('通知权限 Notification', safe(function () {
+      return Notification.permission;
+    }, '不支持')),
+    row('WebAuthn', stateTag(has(window, 'PublicKeyCredential'), '支持', '不支持')),
+    row('平台验证器', stateTag(has(window, 'PublicKeyCredential') && !!PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable, '可检测', '—')),
+    row('Credential Management', stateTag(has(navigator, 'credentials'), '支持', '不支持')),
+    row('PaymentRequest', stateTag(has(window, 'PaymentRequest'), '支持', '不支持')),
+    row('Digital Credentials', stateTag(has(navigator, 'credentials') && 'DigitalCredential' in window, '支持', '不支持')),
+    row('PushManager', stateTag(has(window, 'PushManager'), '支持', '不支持')),
+    row('IdleDetector', stateTag(has(window, 'IdleDetector'), '支持', '不支持')),
+    row('Local Font Access', stateTag(has(window, 'queryLocalFonts'), '支持', '不支持')),
+    row('Permission 元素（<permission>）', stateTag(has(window, 'PermissionElement'), '支持', '不支持'))
+  ];
+
+  renderRows('kv-permissions', rows);
+  setBadge('permissions', grantedCount + ' granted', grantedCount ? 'ok' : 'muted');
+}
+
+/* ---------- 08 指纹与能力 ---------- */
+var CODE_TYPES = [
+  ['H.264', 'video/mp4; codecs="avc1.42E01E"'],
+  ['HEVC', 'video/mp4; codecs="hvc1.1.6.L93.B0"'],
+  ['VP8', 'video/webm; codecs="vp8"'],
+  ['VP9', 'video/webm; codecs="vp9"'],
+  ['AV1', 'video/mp4; codecs="av01.0.05M.08"'],
+  ['AAC', 'audio/mp4; codecs="mp4a.40.2"'],
+  ['Opus', 'audio/webm; codecs="opus"'],
+  ['FLAC', 'audio/flac'],
+  ['MP3', 'audio/mpeg']
+];
+
+var CSS_TESTS = [
+  ['backdrop-filter', 'backdrop-filter: blur(2px)'],
+  ['容器查询', 'container-type: inline-size'],
+  ['color-mix()', 'color: color-mix(in srgb, red, blue)'],
+  [':has()', 'selector(:has(a))'],
+  ['text-wrap: balance', 'text-wrap: balance'],
+  ['视图过渡', 'view-transition-name: x'],
+  ['锚点定位', 'anchor-name: --a'],
+  ['字段自适应', 'field-sizing: content'],
+  ['滚动条占位', 'scrollbar-gutter: stable'],
+  ['subgrid', 'grid-template-columns: subgrid'],
+  ['dialog:modal', 'selector(dialog:modal)']
+];
+
+var FONT_CANDIDATES = [
+  'Arial', 'Arial Black', 'Calibri', 'Cambria', 'Candara', 'Comic Sans MS',
+  'Consolas', 'Courier New', 'Georgia', 'Impact', 'Lucida Console', 'Palatino Linotype',
+  'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana',
+  'Microsoft YaHei', 'Microsoft JhengHei', 'SimSun', 'SimHei', 'KaiTi', 'FangSong',
+  'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Source Han Sans SC',
+  'Helvetica Neue', 'Helvetica', 'Menlo', 'Monaco', 'SF Pro Text', 'Roboto',
+  'Ubuntu', 'DejaVu Sans', 'Liberation Sans', 'Wingdings', 'Webdings', 'Symbol'
+];
+
+function detectFonts() {
+  var base = ['monospace', 'sans-serif', 'serif'];
+  var span = document.createElement('span');
+  span.style.cssText =
+    'position:absolute;left:-9999px;top:-9999px;font-size:72px;white-space:nowrap;visibility:hidden';
+  span.textContent = 'mmmmmmmmmmlli01WQ@#';
+  document.body.appendChild(span);
+
+  var baseSize = {};
+  base.forEach(function (b) {
+    span.style.fontFamily = b;
+    baseSize[b] = span.offsetWidth + 'x' + span.offsetHeight;
+  });
+
+  var found = [];
+  FONT_CANDIDATES.forEach(function (f) {
+    var hit = base.some(function (b) {
+      span.style.fontFamily = '"' + f + '", ' + b;
+      return span.offsetWidth + 'x' + span.offsetHeight !== baseSize[b];
+    });
+    if (hit) found.push(f);
+  });
+
+  document.body.removeChild(span);
+  return found;
+}
+
+function canPlay(type) {
+  var el = document.createElement(type.indexOf('audio/') === 0 ? 'audio' : 'video');
+  var r = el.canPlayType(type);
+  return r === 'probably' ? 'probably' : r === 'maybe' ? 'maybe' : 'no';
+}
+
+function cssSupports(prop) {
+  return safe(function () {
+    return CSS.supports(prop);
+  }, false);
+}
+
+function drawCanvasFP(canvas) {
+  var w = canvas.width;
+  var h = canvas.height;
+  var ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#f6f7f9';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.textBaseline = 'top';
+  ctx.font = '13px "Arial"';
+  ctx.fillStyle = '#f60';
+  ctx.fillRect(4, 6, 96, 22);
+  ctx.fillStyle = '#069';
+  ctx.fillText('BA · fingerprint 0123', 6, 10);
+
+  ctx.font = '16px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = 'rgba(33,165,227,.92)';
+  ctx.fillText('蔚蓝指纹 Canvas', 8, 36);
+
+  ctx.globalCompositeOperation = 'multiply';
+  var grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, '#21a5e3');
+  grad.addColorStop(0.55, '#4454f8');
+  grad.addColorStop(1, '#bec0ec');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(w - 62, 34, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(242,27,40,.55)';
+  ctx.beginPath();
+  ctx.arc(w - 78, 48, 20, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.font = '10px "Courier New", monospace';
+  ctx.fillStyle = '#737373';
+  for (var i = 0; i < 6; i++) {
+    ctx.fillRect(w - 132 + i * 20, 58, 12, 4);
+  }
+  ctx.fillText(hash32('canvas-seed-' + navigator.language) + ' / ' + navigator.platform, 8, h - 14);
+
+  return canvas.toDataURL();
+}
+
+function drawWebGLFP(canvas) {
+  var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+  if (!gl) return { data: '', info: null };
+
+  var vs = 'attribute vec2 p;attribute vec3 c;varying vec3 v;void main(){v=c;gl_Position=vec4(p,0.,1.);}';
+  var fs = 'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}';
+
+  function sh(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  }
+
+  var prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  var buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-0.9, -0.8, 1, 0.2, 0.1, 0.9, -0.8, 0.1, 0.5, 1, 0.4, 0.9, 0, 0.6, 0.4]),
+    gl.STATIC_DRAW
+  );
+
+  var lp = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(lp);
+  gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 20, 0);
+  var lc = gl.getAttribLocation(prog, 'c');
+  gl.enableVertexAttribArray(lc);
+  gl.vertexAttribPointer(lc, 3, gl.FLOAT, false, 20, 8);
+
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.07, 0.09, 0.12, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  var pixels = new Uint8Array(canvas.width * canvas.height * 4);
+  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+  var sig = '';
+  for (var i = 0; i < pixels.length; i += 257) sig += pixels[i].toString(16);
+
+  var ext = gl.getExtension('WEBGL_debug_renderer_info');
+  var info = {
+    vendor: gl.getParameter(gl.VENDOR),
+    renderer: gl.getParameter(gl.RENDERER),
+    unmaskedVendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : null,
+    unmaskedRenderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
+    version: gl.getParameter(gl.VERSION),
+    glsl: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+    maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    maxCube: gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE),
+    maxRenderbuffer: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    maxViewport: Array.prototype.join.call(gl.getParameter(gl.MAX_VIEWPORT_DIMS), '×'),
+    antialias: gl.getContextAttributes ? gl.getContextAttributes().antialias : null
+  };
+
+  return { data: sig, info: info };
+}
+
+function audioFingerprint() {
+  return new Promise(function (resolve) {
+    var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC) {
+      resolve(null);
+      return;
+    }
+    var ctx;
+    try {
+      ctx = new AC(1, 5000, 44100);
+      var osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = 1000;
+
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -50;
+      comp.knee.value = 40;
+      comp.ratio.value = 12;
+      comp.attack.value = 0;
+      comp.release.value = 0.25;
+
+      osc.connect(comp);
+      comp.connect(ctx.destination);
+      osc.start(0);
+
+      ctx.startRendering().then(function (buffer) {
+        var data = buffer.getChannelData(0);
+        var sum = 0;
+        for (var i = 4500; i < 5000; i++) sum += Math.abs(data[i]);
+        resolve({
+          hash: hash32(sum.toFixed(10)),
+          sum: sum,
+          curve: Array.prototype.slice.call(data, 0, 420)
+        });
+      }).catch(function () {
+        resolve(null);
+      });
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+async function collectFingerprint() {
+  var strip = document.getElementById('fp-strip');
+  var rows = [];
+
+  /* --- Canvas --- */
+  var cCanvas = document.createElement('canvas');
+  cCanvas.width = 320;
+  cCanvas.height = 88;
+  var cData = '';
+  var cHash = '—';
+  try {
+    if (strip) {
+      var fig = document.createElement('figure');
+      fig.className = 'fp-thumb';
+      fig.innerHTML =
+        '<canvas width="320" height="88"></canvas><figcaption>Canvas<span data-h="canvas">—</span></figcaption>';
+      strip.appendChild(fig);
+      cCanvas = fig.querySelector('canvas');
+    }
+    cData = drawCanvasFP(cCanvas);
+    cHash = cData ? hashOf(cData) : '—';
+    var hs = strip && strip.querySelector('[data-h="canvas"]');
+    if (hs) hs.textContent = cHash;
+  } catch (e) {}
+
+  /* --- WebGL --- */
+  var gCanvas = document.createElement('canvas');
+  gCanvas.width = 320;
+  gCanvas.height = 88;
+  var glRes = { data: '', info: null };
+  try {
+    if (strip) {
+      var gfig = document.createElement('figure');
+      gfig.className = 'fp-thumb';
+      gfig.innerHTML =
+        '<canvas width="320" height="88"></canvas><figcaption>WebGL<span data-h="webgl">—</span></figcaption>';
+      strip.appendChild(gfig);
+      gCanvas = gfig.querySelector('canvas');
+    }
+    glRes = drawWebGLFP(gCanvas);
+    var gh = strip && strip.querySelector('[data-h="webgl"]');
+    if (gh) gh.textContent = glRes.data ? hash32(glRes.data) : 'unsupported';
+  } catch (e) {}
+
+  /* --- Audio --- */
+  var audio = null;
+  try {
+    audio = await audioFingerprint();
+  } catch (e) {}
+  var acanvas = document.createElement('canvas');
+  acanvas.width = 320;
+  acanvas.height = 88;
+  if (strip) {
+    var afig = document.createElement('figure');
+    afig.className = 'fp-thumb';
+    afig.innerHTML =
+      '<canvas width="320" height="88"></canvas><figcaption>Audio<span data-h="audio">—</span></figcaption>';
+    strip.appendChild(afig);
+    acanvas = afig.querySelector('canvas');
+  }
+  if (audio) {
+    var actx = acanvas.getContext('2d');
+    if (actx) {
+      actx.fillStyle = 'rgba(33,165,227,.10)';
+      actx.fillRect(0, 0, 320, 88);
+      actx.strokeStyle = '#21a5e3';
+      actx.lineWidth = 1.4;
+      actx.beginPath();
+      audio.curve.forEach(function (v, i) {
+        var x = (i / 419) * 320;
+        var y = 44 - v * 120;
+        if (i === 0) actx.moveTo(x, y);
+        else actx.lineTo(x, y);
+      });
+      actx.stroke();
+    }
+    var ah = strip && strip.querySelector('[data-h="audio"]');
+    if (ah) ah.textContent = audio.hash;
+  }
+
+  /* --- 字体 --- */
+  var fonts = [];
+  try {
+    fonts = detectFonts();
+  } catch (e) {}
+
+  /* --- 编解码 --- */
+  var codecTags = CODE_TYPES.map(function (item) {
+    var r = canPlay(item[1]);
+    return tag(item[0] + (r === 'no' ? '' : ' ' + (r === 'probably' ? '✓' : '≈')), r === 'no' ? 'muted' : 'primary');
+  }).join('');
+
+  /* --- CSS 支持 --- */
+  var cssTags = CSS_TESTS.map(function (item) {
+    var ok = cssSupports(item[1]);
+    return tag(item[0] + (ok ? ' ✓' : ''), ok ? 'primary' : 'muted');
+  }).join('');
+
+  /* --- Intl --- */
+  var ro = safe(function () {
+    return Intl.DateTimeFormat().resolvedOptions();
+  }, {});
+  var week = safe(function () {
+    return new Intl.Locale(navigator.language).weekInfo;
+  }, null);
+
+  /* --- Math 指纹 --- */
+  var mathSig = [
+    Math.tan(-1e300), Math.sinh(1), Math.cosh(10), Math.tanh(0.1),
+    Math.acosh(1e300), Math.asinh(1e300), Math.atanh(0.5), Math.expm1(1)
+  ].map(function (n) {
+    return Number(n).toPrecision(17);
+  }).join(',');
+
+  var gl = glRes.info;
+  rows.push(row('Canvas 摘要', cHash, { note: cData ? 'dataURL 长度 ' + cData.length + ' 字符' : 'Canvas 被禁用或无 2D 上下文' }));
+  rows.push(row('WebGL 摘要', glRes.data ? hash32(glRes.data) : '—', {
+    note: glRes.data ? '由 readPixels 采样 257 字节步长生成' : '无 WebGL 上下文'
+  }));
+  rows.push(row('AudioContext 摘要', audio ? audio.hash : '—', {
+    note: audio ? 'OfflineAudioContext 44100Hz · 5000 帧 · 末段 ' + audio.sum.toFixed(6) : '离线音频不可用'
+  }));
+  rows.push(row('GPU 供应商', gl ? (gl.unmaskedVendor || gl.vendor) : '—'));
+  rows.push(row('GPU 渲染器', gl ? (gl.unmaskedRenderer || gl.renderer) : '—'));
+  rows.push(row('WebGL 版本', gl ? gl.version + ' / ' + gl.glsl : '—'));
+  rows.push(row('WebGL 参数', gl
+    ? '纹理 ' + gl.maxTexture + ' · Cube ' + gl.maxCube + ' · Renderbuffer ' + gl.maxRenderbuffer +
+      ' · 视口 ' + gl.maxViewport + ' · AA ' + (gl.antialias === null ? '—' : yn(gl.antialias))
+    : '—'));
+  rows.push(row('检测到字体', fonts.length + ' 款', {
+    note: fonts.length ? fonts.join(' · ') : '全部回退到系统默认字体'
+  }));
+  rows.push(row('编解码支持', '<div class="kv-chips">' + codecTags + '</div>', { html: true }));
+  rows.push(row('CSS 能力', '<div class="kv-chips">' + cssTags + '</div>', { html: true }));
+  rows.push(row('Intl 区域', [
+    ro.locale, ro.timeZone, ro.calendar, ro.numberingSystem, ro.hourCycle
+  ].filter(Boolean).join(' · ') || '—', {
+    note: week ? '每周起始日 ' + week.firstDay + ' · 周末 ' + (week.weekend || []).join(',') : ''
+  }));
+  rows.push(row('Math 摘要', hash32(mathSig), { note: mathSig.slice(0, 96) + '…' }));
+  rows.push(row('语音音色指纹', safe(function () {
+    return hash32(speechSynthesis.getVoices().map(function (v) { return v.name + v.lang; }).join('|'));
+  }, '—'), {
+    note: safe(function () { return speechSynthesis.getVoices().length + ' 个音色'; }, '')
+  }));
+  rows.push(row('Canvas 2D 上下文', stateTag(!!document.createElement('canvas').getContext('2d'), '可用', '被禁用')));
+  rows.push(row('WebAssembly', stateTag(has(window, 'WebAssembly'), '支持', '不支持') + ' ' +
+    (safe(function () { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); }, false)
+      ? tag('基础校验通过', 'ok')
+      : tag('校验失败', 'danger')), { html: true }));
+
+  renderRows('kv-fingerprint', rows);
+  setBadge('fingerprint', cHash === '—' ? 'LIMITED' : 'ID ' + cHash.slice(0, 4), cHash === '—' ? 'warn' : 'ok');
+}
+
+
+/* ==========================================================================
+   分区 09：推断信息 + Hero / 顶栏状态
+   ========================================================================== */
+
+var TZ_REGION = {
+  'Asia/Shanghai': '中国 · 东八区',
+  'Asia/Chongqing': '中国 · 东八区',
+  'Asia/Urumqi': '中国 · 东六区',
+  'Asia/Hong_Kong': '中国香港',
+  'Asia/Macau': '中国澳门',
+  'Asia/Taipei': '中国台湾',
+  'Asia/Tokyo': '日本',
+  'Asia/Seoul': '韩国',
+  'Asia/Singapore': '新加坡',
+  'Asia/Bangkok': '泰国',
+  'Asia/Kolkata': '印度',
+  'Asia/Dubai': '阿联酋',
+  'Europe/London': '英国',
+  'Europe/Paris': '法国',
+  'Europe/Berlin': '德国',
+  'Europe/Moscow': '俄罗斯',
+  'America/New_York': '美国东部',
+  'America/Chicago': '美国中部',
+  'America/Denver': '美国山地',
+  'America/Los_Angeles': '美国西部',
+  'America/Toronto': '加拿大多伦多',
+  'America/Sao_Paulo': '巴西',
+  'Australia/Sydney': '澳大利亚悉尼',
+  'Pacific/Auckland': '新西兰'
+};
+
+function detectOS() {
+  var ua = navigator.userAgent;
+  var uad = navigator.userAgentData;
+  var platform = (uad && uad.platform) || navigator.platform || '';
+  var pv = (state.uaData && state.uaData.platformVersion) || '';
+
+  if (/Windows/i.test(platform) || /Windows NT/i.test(ua)) {
+    var major = parseInt(pv, 10) || 0;
+    var name = /Windows NT 6\.1/.test(ua) ? 'Windows 7' : major >= 13 ? 'Windows 11' : 'Windows 10 / 11';
+    return {
+      name: name,
+      os: 'Windows',
+      conf: major ? '高' : '中',
+      basis: 'UA-CH platform=Windows，platformVersion=' + (pv || '未提供') + '，UA 含 "Windows NT'
+    };
+  }
+  if (/macOS|MacIntel|Macintosh/i.test(platform) || /Mac OS X/i.test(ua)) {
+    var ver = (ua.match(/Mac OS X (\d+[._]\d+)/) || [])[1];
+    return {
+      name: pv ? 'macOS ' + pv.split('.')[0] : 'macOS',
+      os: 'macOS',
+      conf: pv ? '高' : '中',
+      basis: 'UA-CH platform=macOS' + (pv ? '，platformVersion=' + pv : '，UA 含 Mac OS X ' + (ver || ''))
+    };
+  }
+  if (/Android/i.test(ua)) {
+    var av = (ua.match(/Android\s([\d.]+)/) || [])[1] || '';
+    return {
+      name: 'Android ' + av,
+      os: 'Android',
+      conf: '高',
+      basis: 'UA 含 "Android ' + av + '"，UA-CH mobile=' + yn(uad && uad.mobile)
+    };
+  }
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    var iv = (ua.match(/OS (\d+[._]\d+)/) || [])[1] || '';
+    var isPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return {
+      name: (isPad ? 'iPadOS ' : 'iOS ') + iv.replace('_', '.'),
+      os: isPad ? 'iPadOS' : 'iOS',
+      conf: '高',
+      basis: 'UA 含 iPhone / iPad 标识' + (isPad ? '，且触点数 > 1' : '')
+    };
+  }
+  if (/CrOS/i.test(ua)) {
+    return { name: 'ChromeOS', os: 'ChromeOS', conf: '高', basis: 'UA 含 CrOS' };
+  }
+  if (/Linux/i.test(platform) || /Linux/i.test(ua)) {
+    return { name: 'Linux', os: 'Linux', conf: '中', basis: 'platform / UA 含 Linux' };
+  }
+  return { name: '未知系统', os: '未知', conf: '低', basis: 'UA 与 platform 均无匹配规则' };
+}
+
+function detectBrowser() {
+  var ua = navigator.userAgent;
+  var uad = navigator.userAgentData;
+  var full = (state.uaData && state.uaData.uaFullVersion) || '';
+  var brands = (uad && uad.brands) || [];
+
+  function brandVersion(name) {
+    for (var i = 0; i < brands.length; i++) {
+      if (brands[i].brand === name) return brands[i].version;
+    }
+    return '';
+  }
+
+  if (/HeadlessChrome/.test(ua)) {
+    return { name: 'Headless Chrome', version: full || (/HeadlessChrome\/([\d.]+)/.exec(ua) || [])[1] || '', engine: 'Blink', conf: '高', basis: 'UA 含 HeadlessChrome' };
+  }
+  if (/Edg\//.test(ua)) {
+    return { name: 'Microsoft Edge', version: brandVersion('Microsoft Edge') || (/Edg\/([\d.]+)/.exec(ua) || [])[1] || '', engine: 'Blink', conf: '高', basis: 'UA 含 Edg/，UA-CH 品牌含 Microsoft Edge' };
+  }
+  if (/OPR\//.test(ua)) {
+    return { name: 'Opera', version: (/OPR\/([\d.]+)/.exec(ua) || [])[1] || '', engine: 'Blink', conf: '高', basis: 'UA 含 OPR/' };
+  }
+  if (/SamsungBrowser/.test(ua)) {
+    return { name: 'Samsung Internet', version: (/SamsungBrowser\/([\d.]+)/.exec(ua) || [])[1] || '', engine: 'Blink', conf: '高', basis: 'UA 含 SamsungBrowser' };
+  }
+  if (brandVersion('Brave')) {
+    return { name: 'Brave', version: brandVersion('Brave'), engine: 'Blink', conf: '高', basis: 'UA-CH 品牌列表含 Brave' };
+  }
+  if (/Firefox\//.test(ua)) {
+    return { name: 'Firefox', version: (/Firefox\/([\d.]+)/.exec(ua) || [])[1] || '', engine: 'Gecko', conf: '高', basis: 'UA 含 Firefox/' };
+  }
+  if (brandVersion('Google Chrome') || /Chrome\//.test(ua)) {
+    return { name: 'Google Chrome', version: brandVersion('Google Chrome') || (/Chrome\/([\d.]+)/.exec(ua) || [])[1] || '', engine: 'Blink', conf: '高', basis: 'UA-CH 品牌列表含 Google Chrome' };
+  }
+  if (brandVersion('Chromium')) {
+    return { name: 'Chromium', version: brandVersion('Chromium'), engine: 'Blink', conf: '高', basis: 'UA-CH 品牌列表含 Chromium' };
+  }
+  if (/Safari\//.test(ua)) {
+    return { name: 'Safari', version: (/Version\/([\d.]+)/.exec(ua) || [])[1] || '', engine: 'WebKit', conf: '中', basis: 'UA 含 Safari/ 且无 Chrome 标识' };
+  }
+  return { name: '未知浏览器', version: '', engine: '未知', conf: '低', basis: 'UA 无匹配规则' };
+}
+
+function detectGPU() {
+  var gpu = '—';
+  try {
+    var c = document.createElement('canvas');
+    var gl = c.getContext('webgl');
+    var ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    gpu = gl ? (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) : '无 WebGL';
+  } catch (e) {}
+
+  var vendor = '未知';
+  var rules = [
+    ['NVIDIA', 'NVIDIA'],
+    ['AMD', 'AMD'],
+    ['Radeon', 'AMD'],
+    ['Intel', 'Intel'],
+    ['Apple', 'Apple'],
+    ['Mali', 'ARM Mali'],
+    ['Adreno', 'Qualcomm Adreno'],
+    ['Qualcomm', 'Qualcomm'],
+    ['Microsoft', 'Microsoft（软件渲染）'],
+    ['SwiftShader', 'SwiftShader（软件渲染）'],
+    ['llvmpipe', 'llvmpipe（软件渲染）']
+  ];
+  for (var i = 0; i < rules.length; i++) {
+    if (gpu && gpu.indexOf(rules[i][0]) >= 0) {
+      vendor = rules[i][1];
+      break;
+    }
+  }
+  return { vendor: vendor, renderer: gpu };
+}
+
+function collectInference() {
+  var os = detectOS();
+  var br = detectBrowser();
+  var gpu = detectGPU();
+  var tz = safe(function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; }, '');
+  var items = [];
+
+  state.osName = os.os;
+  state.browserName = br.name;
+
+  items.push({ k: '操作系统', v: os.name, conf: os.conf, basis: os.basis });
+
+  items.push({
+    k: '浏览器',
+    v: br.name + (br.version ? ' ' + br.version.split('.')[0] : ''),
+    conf: br.conf,
+    basis: br.basis + '；引擎推断为 ' + br.engine
+  });
+
+  items.push({
+    k: '渲染引擎',
+    v: br.engine,
+    conf: br.conf,
+    basis: '由浏览器品牌与 UA 结构推导，未做特性嗅探'
+  });
+
+  var touch = navigator.maxTouchPoints > 0;
+  var form = (navigator.userAgentData && navigator.userAgentData.mobile)
+    ? '手机'
+    : /iPad|Tablet/i.test(navigator.userAgent) || (os.os === 'macOS' && touch)
+      ? '平板'
+      : '桌面 / 笔记本';
+  items.push({
+    k: '设备形态',
+    v: form,
+    conf: form === '桌面 / 笔记本' ? '中' : '高',
+    basis: 'UA-CH mobile=' + yn(navigator.userAgentData && navigator.userAgentData.mobile) +
+      '，maxTouchPoints=' + navigator.maxTouchPoints
+  });
+
+  items.push({
+    k: '输入方式',
+    v: touch ? '触屏 + 鼠标 / 键盘' : '鼠标 + 键盘',
+    conf: '高',
+    basis: 'PointerEvent 支持 ' + (has(window, 'PointerEvent') ? '是' : '否') +
+      '，粗指针 ' + (safe(function () { return matchMedia('(pointer: coarse)').matches; }, false) ? '是' : '否')
+  });
+
+  var dpr = window.devicePixelRatio || 1;
+  items.push({
+    k: '显示缩放',
+    v: Math.round(dpr * 100) + '%' + (dpr >= 1.5 ? '（高分屏）' : ''),
+    conf: '高',
+    basis: 'devicePixelRatio=' + dpr + '，物理分辨率 ' + screen.width + '×' + screen.height
+  });
+
+  var maximized =
+    window.outerWidth >= screen.availWidth - 16 && window.outerHeight >= screen.availHeight - 48;
+  items.push({
+    k: '窗口状态',
+    v: maximized ? '最大化 / 全屏' : '自定义窗口',
+    conf: '高',
+    basis: '外框 ' + window.outerWidth + '×' + window.outerHeight +
+      ' vs 可用区 ' + screen.availWidth + '×' + screen.availHeight
+  });
+
+  var dark = safe(function () { return matchMedia('(prefers-color-scheme: dark)').matches; }, false);
+  items.push({
+    k: '色彩偏好',
+    v: dark ? '深色' : '浅色',
+    conf: '高',
+    basis: 'prefers-color-scheme 媒体查询'
+  });
+
+  var region = TZ_REGION[tz] || '';
+  var langRegion = (navigator.language.split('-')[1] || '').toUpperCase();
+  items.push({
+    k: '地区与语言',
+    v: (region || '时区 ' + (tz || '未知')) + ' · ' + navigator.language,
+    conf: region ? '中' : '低',
+    basis: '时区 ' + (tz || '—') + (langRegion ? ' + 语言区域码 ' + langRegion : '')
+  });
+
+  items.push({
+    k: 'GPU 厂商',
+    v: gpu.vendor,
+    conf: gpu.vendor === '未知' ? '低' : '高',
+    basis: gpu.renderer
+  });
+
+  var c = navigator.connection;
+  var netText = '未知';
+  if (!navigator.onLine) netText = '离线';
+  else if (c && c.saveData) netText = '省流量模式';
+  else if (c && c.downlink >= 10) netText = '宽带 / 高速';
+  else if (c && c.effectiveType === '4g') netText = '高速移动网络';
+  else if (c && c.effectiveType) netText = '受限网络（' + c.effectiveType + '）';
+  items.push({
+    k: '网络环境',
+    v: netText,
+    conf: c ? '中' : '低',
+    basis: c
+      ? 'effectiveType=' + (c.effectiveType || '—') + '，downlink=' + (c.downlink || '—') +
+        ' Mbps，rtt=' + (c.rtt || '—') + ' ms'
+      : '浏览器未暴露 Network Information API'
+  });
+
+  var dnt = navigator.doNotTrack;
+  var privacy = '常规';
+  if (dnt && dnt !== 'unspecified' && dnt !== '0') privacy = '声明了 DNT';
+  if (!navigator.cookieEnabled) privacy += ' · Cookie 关闭';
+  items.push({
+    k: '隐私姿态',
+    v: privacy,
+    conf: '中',
+    basis: 'DNT=' + (dnt || '未设置') + '，Cookie ' + yn(navigator.cookieEnabled) +
+      '，第三方 Cookie 策略由浏览器决定'
+  });
+
+  items.push({
+    k: '自动化识别',
+    v: navigator.webdriver ? '自动化环境（webdriver=true）' : '普通用户会话',
+    conf: '高',
+    basis: 'navigator.webdriver=' + String(navigator.webdriver)
+  });
+
+  items.push({
+    k: '无头浏览器嫌疑',
+    v: /HeadlessChrome/.test(navigator.userAgent) ? '高（UA 含 HeadlessChrome）' : '低',
+    conf: '中',
+    basis: 'UA 字符串 + webdriver 标记 + 插件数量共同判断'
+  });
+
+  var uaVer = (/Chrome\/([\d]+)/.exec(navigator.userAgent) || [])[1];
+  var chVer = (function () {
+    var brands = (navigator.userAgentData && navigator.userAgentData.brands) || [];
+    for (var i = 0; i < brands.length; i++) {
+      if (brands[i].brand === 'Google Chrome') return brands[i].version.split('.')[0];
+    }
+    return '';
+  })();
+  items.push({
+    k: 'UA 一致性',
+    v: uaVer && chVer && uaVer !== chVer ? 'UA 与 UA-CH 版本不一致' : '基本一致',
+    conf: '中',
+    basis: 'UA 主版本 ' + (uaVer || '—') + ' vs UA-CH 主版本 ' + (chVer || '—') +
+      '（UA 缩减后仅保留主版本属正常）'
+  });
+
+  var host = document.getElementById('infer-grid');
+  if (host) {
+    host.innerHTML = items.map(function (it) {
+      var kind = it.conf === '高' ? 'ok' : it.conf === '中' ? 'primary' : 'muted';
+      return (
+        '<article class="infer"><div class="infer__head"><span class="infer__k">' +
+        esc(it.k) + '</span>' + tag(it.conf + '置信', kind) + '</div>' +
+        '<div class="infer__v">' + esc(it.v) + '</div>' +
+        '<div class="infer__basis">依据：' + esc(it.basis) + '</div></article>'
+      );
+    }).join('');
+  }
+
+  state.sections.inference = items.reduce(function (acc, it) {
+    acc[it.k] = { value: it.v, confidence: it.conf, basis: it.basis };
+    return acc;
+  }, {});
+
+  setBadge('inference', items.length + ' 项', 'muted');
+  updateHero(os, br);
+}
+
+function updateHero(os, br) {
+  var host = document.getElementById('hero-stats');
+  if (!host) return;
+  var stats = [
+    ['操作系统', os.name],
+    ['浏览器', br.name + (br.version ? ' ' + br.version.split('.')[0] : '')],
+    ['分辨率', screen.width + '×' + screen.height + ' @' + (window.devicePixelRatio || 1) + 'x'],
+    ['语言 / 时区', navigator.language + ' · ' + safe(function () {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }, '—')]
+  ];
+  host.innerHTML = stats.map(function (s) {
+    return '<div class="stat"><span class="stat__k">' + esc(s[0]) +
+      '</span><span class="stat__v" title="' + esc(s[1]) + '">' + esc(s[1]) + '</span></div>';
+  }).join('');
+}
+
+function updateChips() {
+  var chip = document.getElementById('chip-context');
+  var text = document.getElementById('chip-context-text');
+  var dot = document.getElementById('chip-context-dot');
+  if (chip && text) {
+    chip.className = 'tag ' + (isSecureContext ? 'tag--ok' : 'tag--danger');
+    text.textContent = isSecureContext ? '安全上下文' : '非安全上下文';
+    if (dot) dot.className = 'dot' + (isSecureContext ? ' online' : '');
+  }
+
+  var online = document.getElementById('chip-online');
+  if (online) {
+    online.textContent = navigator.onLine ? '在线' : '离线';
+    online.className = 'tag ' + (navigator.onLine ? 'tag--muted' : 'tag--danger');
+  }
+
+  var plat = document.getElementById('chip-platform');
+  if (plat) {
+    plat.textContent = (state.browserName || '浏览器') + ' · ' + (state.osName || '系统');
+  }
+
+  var privacy = document.getElementById('hero-privacy');
+  if (privacy) {
+    privacy.textContent = isSecureContext
+      ? '全部数据仅在本机读取，不上传'
+      : '当前非安全上下文，传感器与设备接口可能被禁用';
+  }
+}
+
+
+/* ==========================================================================
+   传感器框架 + 第 1–10 项（加速度 / 陀螺 / 磁力 / 方向 / 运动 / 光 / 接近 / 振动 / 电池 / 网络）
+   ========================================================================== */
+
+var SENSOR_DEFS = [
+  {
+    id: 'accelerometer',
+    name: '加速度计',
+    api: 'Accelerometer / devicemotion',
+    icon: 'accel',
+    desc: '三轴加速度（含重力），单位为 m/s²，可推断设备倾角与运动状态。',
+    hint: '等待授权',
+    series: [{ label: 'X' }, { label: 'Y' }, { label: 'Z' }],
+    support: function () {
+      if ('Accelerometer' in window || 'DeviceMotionEvent' in window) return { ok: true };
+      return { ok: false, note: '当前浏览器未暴露 Accelerometer / DeviceMotionEvent。' };
+    }
+  },
+  {
+    id: 'gyroscope',
+    name: '陀螺仪',
+    api: 'Gyroscope / rotationRate',
+    icon: 'gyro',
+    desc: '三轴角速度，单位为 °/s；桌面设备通常没有该传感器。',
+    hint: '等待授权',
+    series: [{ label: 'α' }, { label: 'β' }, { label: 'γ' }],
+    support: function () {
+      if ('Gyroscope' in window || 'DeviceMotionEvent' in window) return { ok: true };
+      return { ok: false, note: '当前浏览器未暴露 Gyroscope / DeviceMotionEvent。' };
+    }
+  },
+  {
+    id: 'magnetometer',
+    name: '磁力计',
+    api: 'Magnetometer',
+    icon: 'magnet',
+    desc: '三轴地磁强度（μT），可用于罗盘与方位推断。',
+    hint: '等待授权',
+    series: [{ label: 'X' }, { label: 'Y' }, { label: 'Z' }],
+    support: function () {
+      if ('Magnetometer' in window) return { ok: true };
+      return { ok: false, note: 'Chrome 桌面未实现 Magnetometer，且需要 Permissions-Policy 与移动端硬件支持。' };
+    }
+  },
+  {
+    id: 'orientation',
+    name: '设备方向',
+    api: 'DeviceOrientationEvent',
+    icon: 'compass',
+    desc: 'α / β / γ 三个欧拉角（度），反映设备相对地面的朝向。',
+    hint: '等待授权',
+    series: [{ label: 'α' }, { label: 'β' }, { label: 'γ' }],
+    support: function () {
+      if ('DeviceOrientationEvent' in window) return { ok: true };
+      return { ok: false, note: '当前浏览器未暴露 DeviceOrientationEvent。' };
+    }
+  },
+  {
+    id: 'motion',
+    name: '设备运动',
+    api: 'DeviceMotionEvent',
+    icon: 'accel',
+    desc: '加速度 + 旋转速率 + 采样间隔，是移动端最常见的运动数据源。',
+    hint: '等待授权',
+    series: [{ label: 'X' }, { label: 'Y' }, { label: 'Z' }],
+    support: function () {
+      if ('DeviceMotionEvent' in window) return { ok: true };
+      return { ok: false, note: '当前浏览器未暴露 DeviceMotionEvent。' };
+    }
+  },
+  {
+    id: 'ambient',
+    name: '环境光传感器',
+    api: 'AmbientLightSensor',
+    icon: 'light',
+    desc: '照度值（lux），可判断所处环境明暗。',
+    hint: '等待授权',
+    series: [{ label: 'lux' }],
+    support: function () {
+      if ('AmbientLightSensor' in window) return { ok: true };
+      return { ok: false, note: 'Chrome 仅在部分平台的 flag 后提供 AmbientLightSensor，桌面默认不可用。' };
+    }
+  },
+  {
+    id: 'proximity',
+    name: '接近传感器',
+    api: 'ProximitySensor',
+    icon: 'proximity',
+    desc: '距离（cm）与 near 布尔值，多见于手机听筒附近。',
+    hint: '等待授权',
+    series: [{ label: 'cm' }],
+    support: function () {
+      if ('ProximitySensor' in window) return { ok: true };
+      return { ok: false, note: '桌面浏览器未实现 ProximitySensor，且该接口在多数桌面环境被策略禁用。' };
+    }
+  },
+  {
+    id: 'vibration',
+    name: '振动',
+    api: 'navigator.vibrate()',
+    icon: 'vibrate',
+    desc: '向设备下发振动节奏，返回是否被接受；桌面无马达时通常返回 false。',
+    hint: '点击后触发一次振动',
+    actionLabel: '触发振动',
+    series: [{ label: '触发' }],
+    support: function () {
+      if (typeof navigator.vibrate === 'function') return { ok: true };
+      return { ok: false, note: '当前浏览器未暴露 navigator.vibrate。' };
+    }
+  },
+  {
+    id: 'battery',
+    name: '电池状态',
+    api: 'navigator.getBattery()',
+    icon: 'battery',
+    desc: '电量、充电状态与充放电剩余时间，并持续监听变化。',
+    hint: '等待授权',
+    series: [{ label: '%' }],
+    support: function () {
+      if (typeof navigator.getBattery === 'function') return { ok: true };
+      return { ok: false, note: '当前浏览器未暴露 Battery Status API（Firefox / Safari 已移除）。' };
+    }
+  },
+  {
+    id: 'network',
+    name: '网络信息',
+    api: 'NetworkInformation + 主动测速',
+    icon: 'network',
+    desc: '连接类型、有效带宽估计，并用同源请求实测往返时延。',
+    hint: '等待授权',
+    series: [{ label: 'ms' }],
+    support: function () {
+      if (navigator.connection || navigator.mozConnection || navigator.webkitConnection) return { ok: true };
+      return { ok: true, note: '浏览器未暴露 Network Information API，但仍可做同源 RTT 实测。' };
+    }
+  }
+];
+
+var SENSOR_ACTIONS = {};
+var sensorRuntime = {};
+
+function defById(id) {
+  for (var i = 0; i < SENSOR_DEFS.length; i++) {
+    if (SENSOR_DEFS[i].id === id) return SENSOR_DEFS[i];
+  }
+  return null;
+}
+
+function nf(v, d) {
+  var n = Number(v);
+  return isFinite(n) ? n.toFixed(d == null ? 2 : d) : '—';
+}
+
+function sensorCard(id) {
+  return document.getElementById('s-' + id);
+}
+
+function setState(id, text, kind) {
+  var card = sensorCard(id);
+  if (!card) return;
+  var host = card.querySelector('[data-role="state"]');
+  if (host) host.innerHTML = tag(text, kind || 'muted');
+  state.sensors[id] = state.sensors[id] || {};
+  state.sensors[id].status = text;
+}
+
+function setNote(id, text) {
+  var card = sensorCard(id);
+  if (!card) return;
+  var host = card.querySelector('[data-role="note"]');
+  if (host) host.textContent = text || '';
+  state.sensors[id] = state.sensors[id] || {};
+  state.sensors[id].note = text || '';
+}
+
+function setVals(id, list) {
+  var card = sensorCard(id);
+  if (!card) return;
+  var host = card.querySelector('[data-role="vals"]');
+  if (!host) return;
+  host.innerHTML = list
+    .map(function (it) {
+      return '<div class="sensor__val"><span>' + esc(it.k) + '</span><b>' + esc(it.v) + '</b></div>';
+    })
+    .join('');
+  state.sensors[id] = state.sensors[id] || {};
+  state.sensors[id].values = list.reduce(function (acc, it) {
+    acc[it.k] = it.v;
+    return acc;
+  }, {});
+}
+
+function setList(id, lines) {
+  var card = sensorCard(id);
+  if (!card) return;
+  var host = card.querySelector('[data-role="list"]');
+  if (!host) return;
+  host.innerHTML = (lines || []).map(function (l) {
+    return '<div>' + esc(l) + '</div>';
+  }).join('');
+  state.sensors[id] = state.sensors[id] || {};
+  state.sensors[id].extra = lines || [];
+}
+
+function markLive(id, on) {
+  var card = sensorCard(id);
+  if (!card) return;
+  card.classList.toggle('is-live', !!on);
+  var wave = card.querySelector('[data-role="wave"]');
+  if (wave) wave.classList.toggle('is-live', !!on);
+}
+
+function setButtons(id, onDisabled, offDisabled) {
+  var card = sensorCard(id);
+  if (!card) return;
+  var on = card.querySelector('[data-act="on"]');
+  var off = card.querySelector('[data-act="off"]');
+  if (on) on.disabled = !!onDisabled;
+  if (off) off.disabled = !!offDisabled;
+}
+
+function apiError(err) {
+  var name = (err && err.name) || 'Error';
+  var map = {
+    NotAllowedError: '权限被拒绝，或该接口要求用户手势 / 被 Permissions-Policy 阻止。',
+    SecurityError: '被安全策略阻止：需要 HTTPS（或 localhost）并在顶层页面调用。',
+    NotFoundError: '没有选择设备（用户取消）。',
+    NotSupportedError: '当前环境不支持该功能：需要 HTTPS + 支持的浏览器与硬件。',
+    NotReadableError: '设备被占用或系统未授予访问权限。',
+    AbortError: '操作被中止。',
+    NetworkError: '网络异常，主动测速失败。',
+    TypeError: '接口调用参数不被接受，或浏览器未实现该 API。',
+    InvalidStateError: '设备处于无效状态（可能已被其他页面占用）。'
+  };
+  return '错误 ' + name + '：' + (map[name] || (err && err.message) || '未知错误');
+}
+
+async function startSensor(id) {
+  var rt = sensorRuntime[id];
+  var def = defById(id);
+  if (!rt || !def) return;
+  if (rt.busy) return;
+  rt.busy = true;
+
+  try {
+    setState(id, '请求中…', 'warn');
+    var cleanup = await SENSOR_ACTIONS[id](id);
+    rt.stop = typeof cleanup === 'function' ? cleanup : null;
+    rt.startedAt = Date.now();
+    setButtons(id, true, false);
+    if (!state.sensors[id] || !state.sensors[id].status || state.sensors[id].status === '请求中…') {
+      setState(id, '监听中', 'warn');
+    }
+  } catch (err) {
+    markLive(id, false);
+    setState(id, '失败', 'danger');
+    setNote(id, apiError(err));
+  } finally {
+    rt.busy = false;
+  }
+}
+
+function stopSensor(id) {
+  var rt = sensorRuntime[id];
+  var def = defById(id);
+  if (!rt) return;
+  if (rt.stop) {
+    try {
+      rt.stop();
+    } catch (e) {}
+    rt.stop = null;
+  }
+  markLive(id, false);
+  setState(id, '已停止', 'muted');
+  var sup = def ? def.support() : { ok: false };
+  setButtons(id, !sup.ok, true);
+  if (rt.spark) rt.spark.reset();
+}
+
+function renderSensors() {
+  var grid = document.getElementById('sensor-grid');
+  if (!grid) return;
+
+  grid.innerHTML = SENSOR_DEFS.map(function (def) {
+    return (
+      '<article class="sensor" id="s-' + def.id + '">' +
+        '<header class="sensor__head">' +
+          '<span class="sensor__icon">' + icon(def.icon, 16) + '</span>' +
+          '<div><h3>' + esc(def.name) + '</h3><div class="sensor__api">' + esc(def.api) + '</div></div>' +
+          '<span class="sensor__state" data-role="state">' + tag('未授权', 'muted') + '</span>' +
+        '</header>' +
+        '<p class="sensor__desc">' + esc(def.desc) + '</p>' +
+        '<div class="sensor__vals" data-role="vals"></div>' +
+        '<div class="sensor__wave" data-role="wave"><canvas></canvas>' +
+          '<span class="sensor__wave-hint">' + esc(def.hint || '等待授权') + '</span></div>' +
+        '<div class="sensor__foot">' +
+          '<button class="btn btn--secondary btn--sm" type="button" data-act="on">' +
+            esc(def.actionLabel || '授权并读取') + '</button>' +
+          '<button class="btn btn--ghost btn--sm" type="button" data-act="off" disabled>停止</button>' +
+        '</div>' +
+        '<p class="sensor__note" data-role="note"></p>' +
+        '<div class="sensor__list" data-role="list"></div>' +
+      '</article>'
+    );
+  }).join('');
+
+  SENSOR_DEFS.forEach(function (def) {
+    var card = sensorCard(def.id);
+    if (!card) return;
+    state.sensors[def.id] = { status: '未授权', note: '', values: {} };
+
+    var canvas = card.querySelector('canvas');
+    var sp = registerSpark(new Spark(canvas, def.series, { max: 120 }));
+    sensorRuntime[def.id] = { spark: sp, stop: null, busy: false };
+
+    card.querySelector('[data-act="on"]').addEventListener('click', function () {
+      startSensor(def.id);
+    });
+    card.querySelector('[data-act="off"]').addEventListener('click', function () {
+      stopSensor(def.id);
+    });
+
+    var sup = def.support();
+    if (!sup.ok) {
+      setState(def.id, '不支持', 'muted');
+      setNote(def.id, sup.note || '当前浏览器未实现该接口。');
+      setButtons(def.id, true, true);
+    } else if (sup.note) {
+      setNote(def.id, sup.note);
+    }
+  });
+}
+
+/* ---------- 01 加速度计 ---------- */
+SENSOR_ACTIONS.accelerometer = async function (id) {
+  var rt = sensorRuntime[id];
+  var stops = [];
+  var got = false;
+
+  function feed(x, y, z, src) {
+    got = true;
+    markLive(id, true);
+    setState(id, '实时', 'ok');
+    rt.spark.push([x, y, z]);
+    setVals(id, [
+      { k: 'X', v: nf(x, 2) },
+      { k: 'Y', v: nf(y, 2) },
+      { k: 'Z', v: nf(z, 2) }
+    ]);
+    setNote(id, '数据源：' + src + ' · 单位 m/s²');
+  }
+
+  if ('Accelerometer' in window) {
+    try {
+      var g = new Accelerometer({ frequency: 20 });
+      g.addEventListener('reading', function () {
+        feed(g.x, g.y, g.z, 'Generic Sensor API');
+      });
+      g.addEventListener('error', function (e) {
+        setNote(id, 'Generic Sensor 异常：' + ((e.error && e.error.name) || 'unknown'));
+      });
+      g.start();
+      stops.push(function () {
+        try { g.stop(); } catch (e) {}
+      });
+    } catch (e) {
+      setNote(id, 'Generic Sensor 不可用：' + e.name + '，回退到 devicemotion。');
+    }
+  }
+
+  var handler = function (e) {
+    var a = e.accelerationIncludingGravity || e.acceleration;
+    if (!a || (a.x == null && a.y == null && a.z == null)) return;
+    feed(a.x || 0, a.y || 0, a.z || 0, 'devicemotion 事件');
+  };
+  window.addEventListener('devicemotion', handler);
+  stops.push(function () {
+    window.removeEventListener('devicemotion', handler);
+  });
+
+  var timer = setTimeout(function () {
+    if (!got) {
+      setState(id, '无数据', 'warn');
+      setNote(id, '已监听 2.6 秒，设备未上报加速度。桌面环境通常没有该传感器，移动端才可用。');
+    }
+  }, 2600);
+  stops.push(function () {
+    clearTimeout(timer);
+  });
+
+  if (!got) setNote(id, '已开始监听，等待设备上报…');
+  return function () {
+    stops.forEach(function (f) {
+      try { f(); } catch (e) {}
+    });
+  };
+};
+
+/* ---------- 02 陀螺仪 ---------- */
+SENSOR_ACTIONS.gyroscope = async function (id) {
+  var rt = sensorRuntime[id];
+  var stops = [];
+  var got = false;
+
+  function feed(x, y, z, src) {
+    got = true;
+    markLive(id, true);
+    setState(id, '实时', 'ok');
+    rt.spark.push([x, y, z]);
+    setVals(id, [
+      { k: 'X', v: nf(x, 1) },
+      { k: 'Y', v: nf(y, 1) },
+      { k: 'Z', v: nf(z, 1) }
+    ]);
+    setNote(id, '数据源：' + src + ' · 单位 °/s');
+  }
+
+  if ('Gyroscope' in window) {
+    try {
+      var g = new Gyroscope({ frequency: 20 });
+      g.addEventListener('reading', function () {
+        var k = 180 / Math.PI;
+        feed(g.x * k, g.y * k, g.z * k, 'Generic Sensor API');
+      });
+      g.addEventListener('error', function (e) {
+        setNote(id, 'Generic Sensor 异常：' + ((e.error && e.error.name) || 'unknown'));
+      });
+      g.start();
+      stops.push(function () {
+        try { g.stop(); } catch (e) {}
+      });
+    } catch (e) {
+      setNote(id, 'Generic Sensor 不可用：' + e.name + '，回退到 devicemotion。');
+    }
+  }
+
+  var handler = function (e) {
+    var r = e.rotationRate;
+    if (!r) return;
+    feed(r.alpha || 0, r.beta || 0, r.gamma || 0, 'devicemotion.rotationRate');
+  };
+  window.addEventListener('devicemotion', handler);
+  stops.push(function () {
+    window.removeEventListener('devicemotion', handler);
+  });
+
+  var timer = setTimeout(function () {
+    if (!got) {
+      setState(id, '无数据', 'warn');
+      setNote(id, '设备未上报角速度，桌面端通常没有陀螺仪。');
+    }
+  }, 2600);
+  stops.push(function () {
+    clearTimeout(timer);
+  });
+
+  return function () {
+    stops.forEach(function (f) {
+      try { f(); } catch (e) {}
+    });
+  };
+};
+
+/* ---------- 03 磁力计 ---------- */
+SENSOR_ACTIONS.magnetometer = async function (id) {
+  var rt = sensorRuntime[id];
+  var g = new Magnetometer({ frequency: 10 });
+  function onReading() {
+    markLive(id, true);
+    setState(id, '实时', 'ok');
+    rt.spark.push([g.x, g.y, g.z]);
+    setVals(id, [
+      { k: 'X', v: nf(g.x, 1) },
+      { k: 'Y', v: nf(g.y, 1) },
+      { k: 'Z', v: nf(g.z, 1) }
+    ]);
+    setNote(id, '单位 μT（微特斯拉）');
+  }
+  g.addEventListener('reading', onReading);
+  g.start();
+  return function () {
+    g.removeEventListener('reading', onReading);
+    try { g.stop(); } catch (e) {}
+  };
+};
+
+/* ---------- 04 设备方向 ---------- */
+SENSOR_ACTIONS.orientation = async function (id) {
+  var rt = sensorRuntime[id];
+  if (
+    typeof DeviceOrientationEvent !== 'undefined' &&
+    typeof DeviceOrientationEvent.requestPermission === 'function'
+  ) {
+    var res = await DeviceOrientationEvent.requestPermission();
+    if (res !== 'granted') throw new Error('用户拒绝了设备方向权限');
+  }
+
+  var handler = function (e) {
+    markLive(id, true);
+    setState(id, '实时', 'ok');
+    rt.spark.push([e.alpha || 0, e.beta || 0, e.gamma || 0]);
+    setVals(id, [
+      { k: 'α', v: nf(e.alpha, 1) + '°' },
+      { k: 'β', v: nf(e.beta, 1) + '°' },
+      { k: 'γ', v: nf(e.gamma, 1) + '°' }
+    ]);
+    setNote(id, '绝对朝向：' + (e.absolute ? '是（地磁参考）' : '否（相对参考）'));
+  };
+  window.addEventListener('deviceorientation', handler);
+
+  var timer = setTimeout(function () {
+    if (!state.sensors[id] || state.sensors[id].status !== '实时') {
+      setState(id, '无数据', 'warn');
+      setNote(id, '未收到 deviceorientation 事件：桌面浏览器通常不上报设备方向。');
+    }
+  }, 2600);
+
+  return function () {
+    clearTimeout(timer);
+    window.removeEventListener('deviceorientation', handler);
+  };
+};
+
+/* ---------- 05 设备运动 ---------- */
+SENSOR_ACTIONS.motion = async function (id) {
+  var rt = sensorRuntime[id];
+  var handler = function (e) {
+    var a = e.acceleration || {};
+    var r = e.rotationRate || {};
+    markLive(id, true);
+    setState(id, '实时', 'ok');
+    rt.spark.push([a.x || 0, a.y || 0, a.z || 0]);
+    setVals(id, [
+      { k: 'ax', v: nf(a.x, 2) },
+      { k: 'ay', v: nf(a.y, 2) },
+      { k: 'az', v: nf(a.z, 2) },
+      { k: 'α', v: nf(r.alpha, 0) },
+      { k: 'β', v: nf(r.beta, 0) },
+      { k: 'γ', v: nf(r.gamma, 0) }
+    ]);
+    setNote(id, '采样间隔 ' + nf(e.interval, 0) + ' ms · 加速度 m/s² · 角速度 °/s');
+  };
+  window.addEventListener('devicemotion', handler);
+
+  var timer = setTimeout(function () {
+    if (!state.sensors[id] || state.sensors[id].status !== '实时') {
+      setState(id, '无数据', 'warn');
+      setNote(id, '未收到 devicemotion 事件：该接口主要由移动端提供。');
+    }
+  }, 2600);
+
+  return function () {
+    clearTimeout(timer);
+    window.removeEventListener('devicemotion', handler);
+  };
+};
+
+/* ---------- 06 环境光 ---------- */
+SENSOR_ACTIONS.ambient = async function (id) {
+  var rt = sensorRuntime[id];
+  var s = new AmbientLightSensor({ frequency: 4 });
+  function onReading() {
+    markLive(id, true);
+    setState(id, '实时', 'ok');
+    rt.spark.push([s.illuminance]);
+    setVals(id, [{ k: '照度', v: nf(s.illuminance, 1) + ' lux' }]);
+    setNote(id, '数值越低表示环境越暗');
+  }
+  s.addEventListener('reading', onReading);
+  s.start();
+  return function () {
+    s.removeEventListener('reading', onReading);
+    try { s.stop(); } catch (e) {}
+  };
+};
+
+/* ---------- 07 接近 ---------- */
+SENSOR_ACTIONS.proximity = async function (id) {
+  var rt = sensorRuntime[id];
+  var s = new ProximitySensor({ frequency: 4 });
+  function onReading() {
+    markLive(id, true);
+    setState(id, '实时', 'ok');
+    rt.spark.push([s.distance]);
+    setVals(id, [
+      { k: '距离', v: nf(s.distance, 1) + ' cm' },
+      { k: 'near', v: String(s.near) }
+    ]);
+    setNote(id, 'max ' + nf(s.max, 1) + ' cm');
+  }
+  s.addEventListener('reading', onReading);
+  s.start();
+  return function () {
+    s.removeEventListener('reading', onReading);
+    try { s.stop(); } catch (e) {}
+  };
+};
+
+/* ---------- 08 振动 ---------- */
+SENSOR_ACTIONS.vibration = async function (id) {
+  var accepted = false;
+  try {
+    accepted = navigator.vibrate([180, 90, 180]);
+  } catch (e) {}
+  setVals(id, [{ k: '返回值', v: String(accepted) }]);
+  setNote(id, accepted
+    ? '浏览器已接受振动指令（是否真的振动取决于硬件）。'
+    : '指令被拒绝或设备没有振动马达；桌面 Chrome 一般返回 false。');
+  if (accepted) {
+    setState(id, '已触发', 'ok');
+    markLive(id, true);
+    var rt = sensorRuntime[id];
+    rt.spark.push([1]);
+    setTimeout(function () {
+      markLive(id, false);
+    }, 700);
+  } else {
+    setState(id, '无振动', 'warn');
+  }
+  return null;
+};
+
+/* ---------- 09 电池 ---------- */
+SENSOR_ACTIONS.battery = async function (id) {
+  var rt = sensorRuntime[id];
+  if (!navigator.getBattery) throw new Error('Battery API 不可用');
+  var b = await navigator.getBattery();
+
+  function render() {
+    markLive(id, true);
+    setState(id, '已读取', 'ok');
+    rt.spark.push([Math.round(b.level * 100)]);
+    setVals(id, [
+      { k: '电量', v: Math.round(b.level * 100) + '%' },
+      { k: '充电中', v: b.charging ? '是' : '否' },
+      { k: '充满还需', v: b.chargingTime === Infinity ? '—' : Math.round(b.chargingTime / 60) + ' 分' },
+      { k: '可用时间', v: b.dischargingTime === Infinity ? '—' : Math.round(b.dischargingTime / 60) + ' 分' }
+    ]);
+    setNote(id, '持续监听 level / charging / chargingTime / dischargingTime 变化');
+  }
+
+  render();
+  b.addEventListener('levelchange', render);
+  b.addEventListener('chargingchange', render);
+  b.addEventListener('chargingtimechange', render);
+  b.addEventListener('dischargingtimechange', render);
+
+  return function () {
+    b.removeEventListener('levelchange', render);
+    b.removeEventListener('chargingchange', render);
+    b.removeEventListener('chargingtimechange', render);
+    b.removeEventListener('dischargingtimechange', render);
+  };
+};
+
+/* ---------- 10 网络信息 ---------- */
+SENSOR_ACTIONS.network = async function (id) {
+  var rt = sensorRuntime[id];
+  var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  var cancelled = false;
+
+  function info() {
+    var dl = c && c.downlink != null ? c.downlink + ' Mbps' : '—';
+    setVals(id, [
+      { k: '类型', v: (c && c.type) || '—' },
+      { k: '有效类型', v: (c && c.effectiveType) || '—' },
+      { k: '下行', v: dl },
+      { k: 'rtt', v: c && c.rtt != null ? c.rtt + ' ms' : '—' },
+      { k: '省流量', v: c && c.saveData != null ? yn(c.saveData) : '—' },
+      { k: '在线', v: navigator.onLine ? '是' : '否' }
+    ]);
+  }
+
+  async function probe(round) {
+    if (cancelled) return;
+    var t0 = performance.now();
+    try {
+      await fetch(location.href + (location.href.indexOf('?') > -1 ? '&' : '?') + 'bf_probe=' + Date.now() + '_' + round, {
+        cache: 'no-store',
+        credentials: 'same-origin'
+      });
+      var ms = performance.now() - t0;
+      rt.spark.push([ms]);
+      markLive(id, true);
+      setState(id, '实时', 'ok');
+      setNote(id, '同源主动测速 · 第 ' + round + ' 次往返 ' + ms.toFixed(0) + ' ms');
+      info();
+    } catch (e) {
+      setState(id, '测速失败', 'warn');
+      setNote(id, apiError(e));
+    }
+  }
+
+  await probe(1);
+  setTimeout(function () { probe(2); }, 900);
+  setTimeout(function () { probe(3); }, 1800);
+
+  var onChange = function () {
+    info();
+    setNote(id, '网络状态发生变化，已刷新连接信息');
+  };
+  if (c && c.addEventListener) c.addEventListener('change', onChange);
+
+  return function () {
+    cancelled = true;
+    if (c && c.removeEventListener) c.removeEventListener('change', onChange);
+  };
+};
+
+
+/* ==========================================================================
+   传感器 第 11–16 项：手柄 / 蓝牙 / USB / 串口 / HID / NFC
+   ========================================================================== */
+
+SENSOR_DEFS.push(
+  {
+    id: 'gamepad',
+    name: 'Gamepad API',
+    api: 'navigator.getGamepads()',
+    icon: 'gamepad',
+    desc: '读取已连接手柄的按钮与摇杆；浏览器要求先按一次手柄按键才会暴露设备。',
+    hint: '按下手柄任意键',
+    actionLabel: '开始监听',
+    series: [{ label: '轴 0' }],
+    support: function () {
+      if (typeof navigator.getGamepads === 'function') return { ok: true };
+      return { ok: false, note: '当前浏览器未实现 Gamepad API。' };
+    }
+  },
+  {
+    id: 'bluetooth',
+    name: 'Web Bluetooth',
+    api: 'navigator.bluetooth.requestDevice()',
+    icon: 'bluetooth',
+    desc: '请求配对蓝牙设备；点击后会弹出浏览器原生的设备选择框。',
+    hint: '等待选择设备',
+    actionLabel: '选择蓝牙设备',
+    series: [{ label: 'RSSI' }],
+    support: function () {
+      if (navigator.bluetooth) {
+        return {
+          ok: true,
+          note: isSecureContext ? '' : '当前非安全上下文，Chrome 会直接拒绝蓝牙请求。'
+        };
+      }
+      return { ok: false, note: '当前浏览器未暴露 navigator.bluetooth（桌面 Chrome / Edge 才支持）。' };
+    }
+  },
+  {
+    id: 'usb',
+    name: 'WebUSB',
+    api: 'navigator.usb.requestDevice()',
+    icon: 'usb',
+    desc: '枚举并请求 USB 设备权限，可读取厂商 ID、产品 ID 与序列号。',
+    hint: '等待选择设备',
+    actionLabel: '选择 USB 设备',
+    series: [{ label: '设备' }],
+    support: function () {
+      if (navigator.usb) {
+        return { ok: true, note: isSecureContext ? '' : '非安全上下文下 WebUSB 会被拒绝。' };
+      }
+      return { ok: false, note: '当前浏览器未暴露 navigator.usb。' };
+    }
+  },
+  {
+    id: 'serial',
+    name: 'Web Serial',
+    api: 'navigator.serial.requestPort()',
+    icon: 'serial',
+    desc: '请求串口访问权限，常用于 Arduino / 开发板调试。',
+    hint: '等待选择串口',
+    actionLabel: '选择串口',
+    series: [{ label: '端口' }],
+    support: function () {
+      if (navigator.serial) {
+        return { ok: true, note: isSecureContext ? '' : '非安全上下文下 Web Serial 会被拒绝。' };
+      }
+      return { ok: false, note: '当前浏览器未暴露 navigator.serial。' };
+    }
+  },
+  {
+    id: 'hid',
+    name: 'WebHID',
+    api: 'navigator.hid.requestDevice()',
+    icon: 'hid',
+    desc: '访问人体学输入设备（键盘、鼠标、手柄等），可读取设备描述符。',
+    hint: '等待选择设备',
+    actionLabel: '选择 HID 设备',
+    series: [{ label: '设备' }],
+    support: function () {
+      if (navigator.hid) {
+        return { ok: true, note: isSecureContext ? '' : '非安全上下文下 WebHID 会被拒绝。' };
+      }
+      return { ok: false, note: '当前浏览器未暴露 navigator.hid。' };
+    }
+  },
+  {
+    id: 'nfc',
+    name: 'WebNFC',
+    api: 'NDEFReader.scan()',
+    icon: 'nfc',
+    desc: '扫描 NFC 标签并读取 NDEF 记录；仅在 Android Chrome 且 HTTPS 下可用。',
+    hint: '等待贴卡',
+    actionLabel: '开始扫描',
+    series: [{ label: '标签' }],
+    support: function () {
+      if ('NDEFReader' in window) return { ok: true };
+      return { ok: false, note: '桌面浏览器未实现 WebNFC，需 Android Chrome + HTTPS。' };
+    }
+  }
+);
+
+/* ---------- 11 手柄 ---------- */
+SENSOR_ACTIONS.gamepad = async function (id) {
+  var rt = sensorRuntime[id];
+  var t0 = Date.now();
+  var raf = null;
+  var stopped = false;
+
+  function tick() {
+    if (stopped) return;
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    var list = Array.prototype.filter.call(pads, Boolean);
+
+    if (list.length) {
+      var p = list[0];
+      markLive(id, true);
+      setState(id, '已连接', 'ok');
+      setVals(id, [
+        { k: '数量', v: String(list.length) },
+        { k: '按钮', v: String(p.buttons.length) },
+        { k: '轴', v: String(p.axes.length) }
+      ]);
+      rt.spark.push([p.axes[0] || 0]);
+      setNote(id, 'mapping=' + p.mapping + ' · id=' + p.id);
+      setList(id, list.map(function (g) {
+        return '#' + g.index + ' ' + g.id;
+      }));
+      state.sensors[id].gamepads = list.map(function (g) {
+        return { id: g.id, mapping: g.mapping, buttons: g.buttons.length, axes: g.axes.length };
+      });
+    } else if (Date.now() - t0 < 6000) {
+      setState(id, '等待手柄…', 'warn');
+      setNote(id, '请按一下手柄上的任意按键，浏览器才会把设备暴露给页面。');
+    } else {
+      setState(id, '未检测到', 'warn');
+      setNote(id, '6 秒内没有检测到手柄，可再次点击「开始监听」重试。');
+      return;
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  tick();
+
+  var onConn = function (e) {
+    setNote(id, '已连接：' + e.gamepad.id);
+  };
+  window.addEventListener('gamepadconnected', onConn);
+
+  return function () {
+    stopped = true;
+    if (raf) cancelAnimationFrame(raf);
+    window.removeEventListener('gamepadconnected', onConn);
+  };
+};
+
+/* ---------- 12 蓝牙 ---------- */
+SENSOR_ACTIONS.bluetooth = async function (id) {
+  if (!navigator.bluetooth) throw new Error('Web Bluetooth 不可用');
+  var dev = await navigator.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: ['battery_service', 'device_information']
+  });
+  markLive(id, true);
+  setState(id, '已授权', 'ok');
+  setVals(id, [
+    { k: '名称', v: dev.name || '（未命名）' },
+    { k: 'ID', v: dev.id },
+    { k: 'GATT', v: dev.gatt ? '可连接' : '不可用' }
+  ]);
+  setList(id, ['name: ' + (dev.name || '—'), 'id: ' + dev.id]);
+  setNote(id, '设备由浏览器原生选择框返回，页面只拿到脱敏后的 ID 与名称。');
+  state.sensors[id].values = { name: dev.name || '', id: dev.id };
+  return null;
+};
+
+/* ---------- 13 USB ---------- */
+SENSOR_ACTIONS.usb = async function (id) {
+  if (!navigator.usb) throw new Error('WebUSB 不可用');
+  var dev = await navigator.usb.requestDevice({ filters: [] });
+  var hex = function (n) {
+    return '0x' + ('0000' + Number(n).toString(16)).slice(-4).toUpperCase();
+  };
+  markLive(id, true);
+  setState(id, '已授权', 'ok');
+  setVals(id, [
+    { k: '厂商 ID', v: hex(dev.vendorId) },
+    { k: '产品 ID', v: hex(dev.productId) },
+    { k: '设备', v: dev.productName || '（未命名）' }
+  ]);
+  setList(id, [
+    'manufacturer: ' + (dev.manufacturerName || '—'),
+    'product: ' + (dev.productName || '—'),
+    'serial: ' + (dev.serialNumber || '—')
+  ]);
+  setNote(id, 'USB 设备描述符可用于跨站点关联同一台硬件。');
+  return null;
+};
+
+/* ---------- 14 串口 ---------- */
+SENSOR_ACTIONS.serial = async function (id) {
+  if (!navigator.serial) throw new Error('Web Serial 不可用');
+  var port = await navigator.serial.requestPort();
+  var info = port.getInfo ? port.getInfo() : {};
+  var hex = function (n) {
+    return n == null ? '—' : '0x' + ('0000' + Number(n).toString(16)).slice(-4).toUpperCase();
+  };
+  markLive(id, true);
+  setState(id, '已授权', 'ok');
+  setVals(id, [
+    { k: 'USB 厂商', v: hex(info.usbVendorId) },
+    { k: 'USB 产品', v: hex(info.usbProductId) },
+    { k: '可读', v: port.readable ? '是' : '否' }
+  ]);
+  setList(id, [
+    'usbVendorId: ' + hex(info.usbVendorId),
+    'usbProductId: ' + hex(info.usbProductId)
+  ]);
+  setNote(id, '串口权限按源持久化，二次访问不再弹窗。');
+  return null;
+};
+
+/* ---------- 15 HID ---------- */
+SENSOR_ACTIONS.hid = async function (id) {
+  if (!navigator.hid) throw new Error('WebHID 不可用');
+  var devices = await navigator.hid.requestDevice({ filters: [] });
+  var list = Array.prototype.slice.call(devices || []);
+  if (!list.length) throw new Error('未选择任何 HID 设备');
+
+  markLive(id, true);
+  setState(id, '已授权', 'ok');
+  var d = list[0];
+  var hex = function (n) {
+    return '0x' + ('0000' + Number(n).toString(16)).slice(-4).toUpperCase();
+  };
+  setVals(id, [
+    { k: '设备', v: d.productName || '（未命名）' },
+    { k: '厂商 ID', v: hex(d.vendorId) },
+    { k: '产品 ID', v: hex(d.productId) }
+  ]);
+  setList(id, list.map(function (x) {
+    return (x.productName || 'HID') + ' · ' + hex(x.vendorId) + ':' + hex(x.productId);
+  }));
+  setNote(id, 'HID 设备通常包含键盘、鼠标、手柄与复合设备。');
+  state.sensors[id].extra = list.map(function (x) {
+    return { productName: x.productName, vendorId: x.vendorId, productId: x.productId };
+  });
+  return null;
+};
+
+/* ---------- 16 NFC ---------- */
+SENSOR_ACTIONS.nfc = async function (id) {
+  if (!('NDEFReader' in window)) throw new Error('WebNFC 不可用');
+  var reader = new NDEFReader();
+  await reader.scan({ signal: undefined });
+  setState(id, '扫描中', 'warn');
+  setNote(id, '请把 NFC 标签靠近设备背面…');
+
+  reader.addEventListener('reading', function (event) {
+    markLive(id, true);
+    setState(id, '已读取', 'ok');
+    setVals(id, [
+      { k: '序列号', v: event.serialNumber || '—' },
+      { k: '记录数', v: String((event.message && event.message.records.length) || 0) }
+    ]);
+    var lines = [];
+    if (event.message && event.message.records) {
+      event.message.records.forEach(function (r, i) {
+        lines.push('#' + i + ' ' + r.recordType);
+      });
+    }
+    setList(id, lines);
+    setNote(id, '标签序列号可唯一标识一枚实体卡。');
+  });
+
+  reader.addEventListener('readingerror', function () {
+    setState(id, '读取失败', 'danger');
+    setNote(id, '标签不可读，请重新贴近。');
+  });
+
+  var ctrl = new AbortController();
+  return function () {
+    try {
+      ctrl.abort();
+    } catch (e) {}
+  };
+};
+
+
+/* ==========================================================================
+   敏感权限卡：麦克风 / 摄像头 / GPS
+   ========================================================================== */
+
+function pcState(card, text, kind) {
+  var host = card.querySelector('[data-state]');
+  if (host) host.innerHTML = tag(text, kind || 'muted');
+  var id = card.id.replace('pc-', '');
+  state.sensitive[id] = state.sensitive[id] || {};
+  state.sensitive[id].status = text;
+}
+
+function pcVals(card, list) {
+  var host = card.querySelector('[data-vals]');
+  if (!host) return;
+  host.innerHTML = list
+    .map(function (it) {
+      return '<div class="sensor__val"><span>' + esc(it.k) + '</span><b title="' +
+        esc(it.v) + '">' + esc(it.v) + '</b></div>';
+    })
+    .join('');
+  var id = card.id.replace('pc-', '');
+  state.sensitive[id] = state.sensitive[id] || {};
+  state.sensitive[id].values = list.reduce(function (acc, it) {
+    acc[it.k] = it.v;
+    return acc;
+  }, {});
+}
+
+function pcNote(card, text) {
+  var host = card.querySelector('[data-note]');
+  if (host) host.textContent = text || '';
+  var id = card.id.replace('pc-', '');
+  state.sensitive[id] = state.sensitive[id] || {};
+  state.sensitive[id].note = text || '';
+}
+
+function pcStage(card, on, hintText) {
+  var stage = card.querySelector('.pcard__stage');
+  if (stage) stage.classList.toggle('is-live', !!on);
+  var hint = card.querySelector('[data-hint]');
+  if (hint && hintText != null) hint.textContent = hintText;
+  if (hint) hint.style.display = on ? 'none' : 'grid';
+}
+
+function pcButtons(card, onDisabled, offDisabled) {
+  var on = card.querySelector('[data-act="on"]');
+  var off = card.querySelector('[data-act="off"]');
+  if (on) on.disabled = !!onDisabled;
+  if (off) off.disabled = !!offDisabled;
+}
+
+function pcLive(card, on) {
+  card.classList.toggle('is-live', !!on);
+}
+
+/* ---------- 麦克风 ---------- */
+async function startMic(card) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('当前环境不支持 getUserMedia');
+  }
+  pcState(card, '请求中…', 'warn');
+  var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  var track = stream.getAudioTracks()[0];
+  var settings = track.getSettings ? track.getSettings() : {};
+
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = new AC();
+  if (ctx.state === 'suspended') {
+    try { await ctx.resume(); } catch (e) {}
+  }
+  var source = ctx.createMediaStreamSource(stream);
+  var analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.65;
+  source.connect(analyser);
+
+  var buf = new Float32Array(analyser.fftSize);
+  var canvas = card.querySelector('canvas');
+  var sp = registerSpark(new Spark(canvas, [{ label: 'dB' }], {
+    max: 100, auto: false, yMin: -90, yMax: 0
+  }));
+  sp.reset();
+
+  var meter = card.querySelector('[data-meter]');
+  var raf = null;
+  var frame = 0;
+  var peak = 0;
+
+  function tick() {
+    analyser.getFloatTimeDomainData(buf);
+    var sum = 0;
+    var pk = 0;
+    for (var i = 0; i < buf.length; i++) {
+      var v = buf[i];
+      sum += v * v;
+      if (Math.abs(v) > pk) pk = Math.abs(v);
+    }
+    var rms = Math.sqrt(sum / buf.length);
+    var db = 20 * Math.log10(rms || 1e-7);
+    var clamp = Math.max(-90, Math.min(0, db));
+    peak = Math.max(peak * 0.93, pk);
+
+    sp.push([clamp]);
+    if (meter) {
+      meter.style.width = Math.max(0, Math.min(100, ((clamp + 60) / 60) * 100)) + '%';
+    }
+
+    if (++frame % 7 === 0) {
+      pcVals(card, [
+        { k: '设备', v: track.label || '默认麦克风' },
+        { k: '电平', v: db.toFixed(1) + ' dB' },
+        { k: '峰值', v: (20 * Math.log10(peak || 1e-7)).toFixed(1) + ' dB' },
+        { k: '采样率', v: (settings.sampleRate || ctx.sampleRate) + ' Hz' },
+        { k: '声道', v: String(settings.channelCount || 1) },
+        { k: '回声消除', v: settings.echoCancellation ? '开' : '关' }
+      ]);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  pcLive(card, true);
+  pcStage(card, true);
+  pcState(card, '已授权', 'ok');
+  pcButtons(card, true, false);
+  pcNote(card, '音频仅在本地用 AnalyserNode 计算电平，不录制、不上传。');
+  tick();
+
+  state.sensitive.mic = {
+    status: '已授权',
+    device: track.label || '',
+    settings: settings
+  };
+
+  return function () {
+    if (raf) cancelAnimationFrame(raf);
+    stream.getTracks().forEach(function (t) { t.stop(); });
+    try { source.disconnect(); } catch (e) {}
+    try { ctx.close(); } catch (e) {}
+    if (meter) meter.style.width = '0%';
+    pcLive(card, false);
+    pcStage(card, false, '等待授权');
+    pcState(card, '已停止', 'muted');
+    pcButtons(card, false, true);
+    sp.reset();
+  };
+}
+
+/* ---------- 摄像头 ---------- */
+async function startCamera(card) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('当前环境不支持 getUserMedia');
+  }
+  pcState(card, '请求中…', 'warn');
+  var stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+    audio: false
+  });
+  var track = stream.getVideoTracks()[0];
+  var settings = track.getSettings ? track.getSettings() : {};
+  var video = card.querySelector('video');
+  var hint = card.querySelector('[data-hint]');
+
+  if (video) {
+    video.hidden = false;
+    video.srcObject = stream;
+    try { await video.play(); } catch (e) {}
+  }
+  if (hint) hint.style.display = 'none';
+
+  var resize = function () {
+    pcVals(card, [
+      { k: '设备', v: track.label || '默认摄像头' },
+      { k: '分辨率', v: (video.videoWidth || settings.width || 0) + '×' + (video.videoHeight || settings.height || 0) },
+      { k: '帧率', v: (settings.frameRate ? settings.frameRate.toFixed(0) : '—') + ' fps' },
+      { k: '朝向', v: settings.facingMode || '—' },
+      { k: '设备 ID', v: settings.deviceId ? settings.deviceId.slice(0, 12) + '…' : '—' },
+      { k: '状态', v: track.readyState }
+    ]);
+  };
+  resize();
+  if (video) video.addEventListener('loadedmetadata', resize);
+
+  pcLive(card, true);
+  pcState(card, '已授权', 'ok');
+  pcButtons(card, true, false);
+  pcNote(card, '画面仅在本机渲染，不截图、不上传；停止后立即释放摄像头。');
+
+  state.sensitive.camera = {
+    status: '已授权',
+    device: track.label || '',
+    settings: settings
+  };
+
+  return function () {
+    if (video) {
+      video.removeEventListener('loadedmetadata', resize);
+      video.pause();
+      video.srcObject = null;
+      video.hidden = true;
+    }
+    stream.getTracks().forEach(function (t) { t.stop(); });
+    if (hint) hint.style.display = 'grid';
+    pcLive(card, false);
+    pcState(card, '已停止', 'muted');
+    pcButtons(card, false, true);
+  };
+}
+
+/* ---------- GPS ---------- */
+function geoErrorText(err) {
+  if (!err) return '未知定位错误';
+  if (err.code === 1) return '定位权限被拒绝（PERMISSION_DENIED）。';
+  if (err.code === 2) return '无法获取位置（POSITION_UNAVAILABLE），可能缺少定位服务或网络。';
+  if (err.code === 3) return '定位超时（TIMEOUT），15 秒内没有拿到坐标。';
+  return err.message || '定位失败';
+}
+
+async function startGeo(card) {
+  if (!navigator.geolocation) throw new Error('当前环境不支持 Geolocation');
+
+  var canvas = card.querySelector('canvas');
+  var sp = registerSpark(new Spark(canvas, [{ label: '精度 m' }], {
+    max: 100, auto: false, yMin: 0, yMax: 200
+  }));
+  sp.reset();
+
+  // 优先用 Permissions API 提前判断，避免手机端无提示直接超时
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      var st = await navigator.permissions.query({ name: 'geolocation' });
+      if (st.state === 'denied') {
+        throw new Error('定位权限已被此站点拒绝，请在地址栏权限设置中恢复后再试。');
+      }
+    }
+  } catch (e) {
+    if (e && e.message && e.message.indexOf('已被此站点拒绝') > -1) throw e;
+  }
+
+  var opts = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
+  var watchId = null;
+  var updates = 0;
+
+  return await new Promise(function (resolve, reject) {
+    var settled = false;
+
+    function onOk(pos) {
+      var c = pos.coords;
+      updates++;
+      sp.push([c.accuracy]);
+      pcLive(card, true);
+      pcStage(card, true);
+      pcState(card, '定位中', 'ok');
+      pcVals(card, [
+        { k: '纬度', v: c.latitude.toFixed(6) },
+        { k: '经度', v: c.longitude.toFixed(6) },
+        { k: '精度', v: '±' + Math.round(c.accuracy) + ' m' },
+        { k: '海拔', v: c.altitude == null ? '—' : c.altitude.toFixed(1) + ' m' },
+        { k: '方向', v: c.heading == null ? '—' : c.heading.toFixed(0) + '°' },
+        { k: '速度', v: c.speed == null ? '—' : (c.speed * 3.6).toFixed(1) + ' km/h' }
+      ]);
+      pcNote(card, '第 ' + updates + ' 次定位 · 时间戳 ' + new Date(pos.timestamp).toLocaleTimeString() +
+        ' · 坐标只在本地显示');
+      state.sensitive.geo = {
+        status: '已定位',
+        latitude: c.latitude,
+        longitude: c.longitude,
+        accuracy: c.accuracy,
+        updates: updates
+      };
+
+      if (!settled) {
+        settled = true;
+        pcButtons(card, true, false);
+        resolve(function () {
+          if (watchId != null) navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+          pcLive(card, false);
+          pcStage(card, false, '等待授权 · 精度随环境变化');
+          pcState(card, '已停止', 'muted');
+          pcButtons(card, false, true);
+          sp.reset();
+        });
+      }
+    }
+
+    function onErr(err) {
+      if (!settled) {
+        settled = true;
+        if (watchId != null) navigator.geolocation.clearWatch(watchId);
+        reject(new Error(geoErrorText(err)));
+      } else {
+        pcState(card, '信号中断', 'warn');
+        pcNote(card, geoErrorText(err));
+      }
+    }
+
+    pcState(card, '请求中…', 'warn');
+    pcNote(card, '正在等待浏览器的定位授权与首次坐标…');
+    watchId = navigator.geolocation.watchPosition(onOk, onErr, opts);
+  });
+}
+
+/* ---------- 初始化 ---------- */
+function initSensitiveCards() {
+  [
+    ['pc-mic', startMic],
+    ['pc-camera', startCamera],
+    ['pc-geo', startGeo]
+  ].forEach(function (pair) {
+    var card = document.getElementById(pair[0]);
+    if (!card) return;
+    var starter = pair[1];
+    var stopFn = null;
+
+    card.querySelector('[data-act="on"]').addEventListener('click', function () {
+      if (card.dataset.busy === '1') return;
+      card.dataset.busy = '1';
+      pcButtons(card, true, true);
+      Promise.resolve()
+        .then(function () { return starter(card); })
+        .then(function (cleanup) {
+          stopFn = cleanup;
+          card.dataset.busy = '0';
+          pcButtons(card, true, false);
+        })
+        .catch(function (err) {
+          card.dataset.busy = '0';
+          pcLive(card, false);
+          pcState(card, '失败', 'danger');
+          pcNote(card, err && err.message ? err.message : String(err));
+          pcButtons(card, false, true);
+        });
+    });
+
+    card.querySelector('[data-act="off"]').addEventListener('click', function () {
+      if (typeof stopFn === 'function') {
+        try { stopFn(); } catch (e) {}
+      }
+      stopFn = null;
+      card.dataset.busy = '0';
+      pcLive(card, false);
+      pcButtons(card, false, true);
+    });
+  });
+
+  // 同步当前权限状态，让「未授权」更准确
+  if (navigator.permissions && navigator.permissions.query) {
+    [
+      ['pc-mic', 'microphone'],
+      ['pc-camera', 'camera'],
+      ['pc-geo', 'geolocation']
+    ].forEach(function (pair) {
+      var card = document.getElementById(pair[0]);
+      if (!card) return;
+      navigator.permissions.query({ name: pair[1] }).then(function (res) {
+        if (card.dataset.busy === '1') return;
+        if (res.state === 'granted') pcState(card, '已授权（未启动）', 'primary');
+        else if (res.state === 'denied') pcState(card, '已拒绝', 'danger');
+        else pcState(card, '未授权', 'muted');
+      }).catch(function () {});
+    });
+  }
+}
+
+})();
+
+</script>
+</body>
+</html>

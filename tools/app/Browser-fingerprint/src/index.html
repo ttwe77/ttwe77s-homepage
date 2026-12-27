@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="浏览器指纹与设备能力检测终端：九大信息分区、十六项传感器授权、三项敏感权限实测。">
+<title>Browser Fingerprint · 浏览器指纹终端</title>
+<script>
+  /* 主题预置：在样式之前同步执行，杜绝刷新闪白（参考文档 2.2.1 ③） */
+  (function () {
+    try {
+      var saved = localStorage.getItem('bf-theme');
+      var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var theme = saved === 'dark' || saved === 'light' ? saved : (dark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+    } catch (e) {}
+  })();
+</script>
+<style>
+/* @inject:style */
+</style>
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <a class="brand" href="#top" aria-label="回到顶部">
+    <span class="brand__mark" data-icon="fingerprint"></span>
+    <span class="brand__text">
+      <strong>Browser Fingerprint</strong>
+      <small>浏览器指纹终端</small>
+    </span>
+  </a>
+  <div class="topbar__spacer"></div>
+  <div class="topbar__chips">
+    <span class="tag" id="chip-context"><span class="dot" id="chip-context-dot"></span><span id="chip-context-text">安全上下文</span></span>
+    <span class="tag tag--muted" id="chip-online">离线</span>
+    <span class="tag tag--muted" id="chip-platform">—</span>
+  </div>
+  <button class="icon-btn" id="btn-theme" type="button" aria-label="切换到深色模式" title="切换主题" aria-pressed="false">
+    <svg class="icon-btn__sun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+    <svg class="icon-btn__moon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+  </button>
+  <button class="btn btn--secondary btn--sm" id="btn-copy-json" type="button" title="复制完整 JSON 报告"><span data-icon="copy"></span>复制 JSON</button>
+  <button class="btn btn--primary btn--sm" id="btn-export" type="button" title="下载 JSON 报告"><span data-icon="download"></span>导出 JSON</button>
+</header>
+
+<main class="shell" id="top">
+  <aside class="side">
+    <nav class="side__nav" id="side-nav" aria-label="分区导航">
+      <a class="side__link" href="#sec-navigation"><span class="num">01</span>页面与导航</a>
+      <a class="side__link" href="#sec-browser"><span class="num">02</span>浏览器自述</a>
+      <a class="side__link" href="#sec-display"><span class="num">03</span>屏幕与显示</a>
+      <a class="side__link" href="#sec-hardware"><span class="num">04</span>硬件与设备</a>
+      <a class="side__link" href="#sec-network"><span class="num">05</span>网络信息</a>
+      <a class="side__link" href="#sec-storage"><span class="num">06</span>存储与 Cookie</a>
+      <a class="side__link" href="#sec-permissions"><span class="num">07</span>权限状态</a>
+      <a class="side__link" href="#sec-fingerprint"><span class="num">08</span>指纹与能力</a>
+      <a class="side__link" href="#sec-inference"><span class="num">09</span>推断信息</a>
+      <a class="side__link" href="#sec-sensors"><span class="num">10</span>传感器授权</a>
+      <a class="side__link" href="#sec-sensitive"><span class="num">11</span>敏感权限</a>
+    </nav>
+    <div class="side__foot">
+      扫描时间<b id="scan-time">—</b>
+      页面运行<b id="run-time">00:00</b>
+    </div>
+  </aside>
+
+  <div class="main">
+    <section class="hero card card--static" id="hero">
+      <svg class="hero__watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-8.5 8.5"/><path d="M12 3.5A8.5 8.5 0 0 1 20.5 12"/><path d="M8 20a12 12 0 0 0 .6-3.7 3.4 3.4 0 0 1 6.8 0c0 1.3.2 2.5.6 3.7"/><path d="M12 8.6a3.4 3.4 0 0 0-3.4 3.4c0 2.4-.4 4.6-1.2 6.5"/><path d="M15.4 12a3.4 3.4 0 0 0-3.4-3.4"/><path d="M17.8 18c.3-1.5.4-3 .4-4.5"/></svg>
+      <div class="hero__eyebrow">
+        <span class="chip">LIVE SCAN</span>
+        <span class="tag tag--muted" id="hero-privacy">全部数据仅在本机读取，不上传</span>
+      </div>
+      <h1>浏览器<em>指纹</em>扫描报告</h1>
+      <p class="hero__desc">一次性读取页面、UA、屏幕、硬件、网络、存储、权限、指纹与推断结论；传感器与麦克风 / 摄像头 / GPS 均需你手动点击授权后才会启动。</p>
+      <div class="hero__stats" id="hero-stats"></div>
+    </section>
+
+    <section class="card panel" id="sec-navigation">
+      <header class="panel__head">
+        <span class="panel__num">01</span>
+        <div class="panel__titles"><h2>页面与导航信息</h2><p>URL、来源、语言、文档状态与导航上下文</p></div>
+        <span class="panel__badge" data-badge="navigation"></span>
+      </header>
+      <div class="kv" id="kv-navigation"></div>
+    </section>
+
+    <section class="card panel" id="sec-browser">
+      <header class="panel__head">
+        <span class="panel__num">02</span>
+        <div class="panel__titles"><h2>浏览器自述信息</h2><p>navigator 暴露的身份、UA-CH 高熵值与插件</p></div>
+        <span class="panel__badge" data-badge="browser"></span>
+      </header>
+      <div class="kv" id="kv-browser"></div>
+    </section>
+
+    <section class="card panel" id="sec-display">
+      <header class="panel__head">
+        <span class="panel__num">03</span>
+        <div class="panel__titles"><h2>屏幕、窗口与显示偏好</h2><p>分辨率、缩放、视口与 media query 偏好</p></div>
+        <span class="panel__badge" data-badge="display"></span>
+      </header>
+      <div class="kv" id="kv-display"></div>
+    </section>
+
+    <section class="card panel" id="sec-hardware">
+      <header class="panel__head">
+        <span class="panel__num">04</span>
+        <div class="panel__titles"><h2>硬件与设备能力</h2><p>CPU、内存、触控、GPU 与设备接口可用性</p></div>
+        <span class="panel__badge" data-badge="hardware"></span>
+      </header>
+      <div class="kv" id="kv-hardware"></div>
+    </section>
+
+    <section class="card panel" id="sec-network">
+      <header class="panel__head">
+        <span class="panel__num">05</span>
+        <div class="panel__titles"><h2>网络信息</h2><p>连接类型、有效带宽估计与 HTTP 协议</p></div>
+        <span class="panel__badge" data-badge="network"></span>
+      </header>
+      <div class="kv" id="kv-network"></div>
+    </section>
+
+    <section class="card panel" id="sec-storage">
+      <header class="panel__head">
+        <span class="panel__num">06</span>
+        <div class="panel__titles"><h2>存储与 Cookie 摘要</h2><p>配额、已用空间、本地键名与持久化状态</p></div>
+        <span class="panel__badge" data-badge="storage"></span>
+      </header>
+      <div class="kv" id="kv-storage"></div>
+    </section>
+
+    <section class="card panel" id="sec-permissions">
+      <header class="panel__head">
+        <span class="panel__num">07</span>
+        <div class="panel__titles"><h2>权限与设备授权状态</h2><p>Permissions API 当前状态与策略放行情况</p></div>
+        <span class="panel__badge" data-badge="permissions"></span>
+      </header>
+      <div class="perm-grid" id="perm-grid"></div>
+      <div class="kv" id="kv-permissions"></div>
+    </section>
+
+    <section class="card panel" id="sec-fingerprint">
+      <header class="panel__head">
+        <span class="panel__num">08</span>
+        <div class="panel__titles"><h2>指纹与能力特征</h2><p>Canvas / WebGL / Audio 摘要、字体与编解码支持</p></div>
+        <span class="panel__badge" data-badge="fingerprint"></span>
+      </header>
+      <div class="fp-strip" id="fp-strip"></div>
+      <div class="kv" id="kv-fingerprint"></div>
+    </section>
+
+    <section class="card panel" id="sec-inference">
+      <header class="panel__head">
+        <span class="panel__num">09</span>
+        <div class="panel__titles"><h2>推断信息</h2><p>由原始字段交叉推导的系统、设备与隐私姿态</p></div>
+        <span class="panel__badge" data-badge="inference"></span>
+      </header>
+      <div class="infer-grid" id="infer-grid"></div>
+    </section>
+
+    <section class="card panel" id="sec-sensors">
+      <header class="panel__head">
+        <span class="panel__num">10</span>
+        <div class="panel__titles"><h2>传感器 · 需点击授权</h2><p>十六项设备能力，逐个显式触发，未点击前不读取任何数据</p></div>
+        <span class="panel__badge"><span class="tag tag--warn">需授权</span></span>
+      </header>
+      <div class="sensor-grid" id="sensor-grid"></div>
+    </section>
+
+    <section class="card panel" id="sec-sensitive">
+      <header class="panel__head">
+        <span class="panel__num">11</span>
+        <div class="panel__titles"><h2>敏感权限 · 需显式授予</h2><p>麦克风、摄像头与定位；浏览器会弹出原生授权框，拒绝即停止</p></div>
+        <span class="panel__badge"><span class="tag tag--danger">敏感</span></span>
+      </header>
+      <div class="perm-cards">
+        <article class="pcard" id="pc-mic">
+          <header class="pcard__head">
+            <span class="sensor__icon" data-icon="mic"></span>
+            <div><h3>麦克风</h3><p>getUserMedia({ audio: true })</p></div>
+            <span class="pcard__state"><span class="tag tag--muted" data-state>未授权</span></span>
+          </header>
+          <div class="meter"><div class="meter__fill" data-meter></div></div>
+          <div class="pcard__stage">
+            <canvas data-wave></canvas>
+            <div class="sensor__wave-hint" data-hint>等待授权</div>
+          </div>
+          <div class="pcard__vals" data-vals></div>
+          <footer class="sensor__foot">
+            <button class="btn btn--primary btn--sm" type="button" data-act="on">授权并开始</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="off" disabled>停止</button>
+          </footer>
+          <p class="sensor__note" data-note></p>
+        </article>
+
+        <article class="pcard" id="pc-camera">
+          <header class="pcard__head">
+            <span class="sensor__icon" data-icon="camera"></span>
+            <div><h3>摄像头</h3><p>getUserMedia({ video: true })</p></div>
+            <span class="pcard__state"><span class="tag tag--muted" data-state>未授权</span></span>
+          </header>
+          <div class="pcard__stage">
+            <video class="cam-preview" data-video autoplay playsinline muted hidden></video>
+            <div class="cam-off" data-hint>等待授权 · 画面仅在本机处理</div>
+          </div>
+          <div class="pcard__vals" data-vals></div>
+          <footer class="sensor__foot">
+            <button class="btn btn--primary btn--sm" type="button" data-act="on">授权并预览</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="off" disabled>停止</button>
+          </footer>
+          <p class="sensor__note" data-note></p>
+        </article>
+
+        <article class="pcard" id="pc-geo">
+          <header class="pcard__head">
+            <span class="sensor__icon" data-icon="pin"></span>
+            <div><h3>GPS 定位</h3><p>geolocation.watchPosition</p></div>
+            <span class="pcard__state"><span class="tag tag--muted" data-state>未授权</span></span>
+          </header>
+          <div class="pcard__stage">
+            <canvas data-wave></canvas>
+            <div class="sensor__wave-hint" data-hint>等待授权 · 精度随环境变化</div>
+          </div>
+          <div class="pcard__vals" data-vals></div>
+          <footer class="sensor__foot">
+            <button class="btn btn--primary btn--sm" type="button" data-act="on">授权并定位</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="off" disabled>停止</button>
+          </footer>
+          <p class="sensor__note" data-note></p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>运行时长 <b id="foot-run">00:00</b></span>
+      <span class="foot__spacer"></span>
+      <span>本页不发起任何第三方请求 · 指纹摘要用 FNV-1a</span>
+    </footer>
+  </div>
+</main>
+
+<button class="to-top" id="to-top" type="button" aria-label="回到顶部" title="回到顶部">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+</button>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* @inject:script */
+</script>
+</body>
+</html>
